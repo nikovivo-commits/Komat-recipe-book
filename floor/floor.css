@@ -1062,3 +1062,10 @@ body.scrolled .top { border-bottom-color: var(--line); }
 .pw-prev .fs-cell { min-width: 34px; font-size: .75rem; }
 /* a long code of the house's own (зак+пент, 2(кух)) goes on two lines, smaller */
 .fs-cell.long { font-size: .6rem; line-height: 1.1; letter-spacing: -.02em; white-space: normal; word-break: break-all; text-align: center; padding: 0 2px; }
+
+/* ---------- an iPhone with the app on its home screen ----------
+   There the page runs under the clock and the notch. The header keeps clear of them (it is sticky below the
+   safe area), but it was still laid out from the very top, so it was drawn that much lower than its place and
+   sat on the page title. The page now starts below the safe area, so the header and what follows it line up. */
+body { padding-top: env(safe-area-inset-top, 0px); }
+.login-hero .hero-in { padding-block-start: 28px; }
