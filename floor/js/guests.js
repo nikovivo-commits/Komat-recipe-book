@@ -80,7 +80,14 @@
     if (fr != null) { const mins = Math.round(fr * 1440) % 1440; return two(Math.floor(mins / 60)) + ':' + two(mins % 60); }
     if (xl) return '';
     const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
-  const statusOf = (s) => (/no.?show|не се яви/i.test(s) ? 'ns' : /cancel|отказ|анулир|declin|reject/i.test(s) ? 'cx' : 'ok');
+  /* ok: the guest came (seated or finished; also a file with no status at all) · bk: booked, not marked as come ·
+     ns: did not come · cx: cancelled or declined. A label nobody knows is kept as booked and named in the preview. */
+  const statusOf = (s, unknown) => { s = String(s || '').trim(); if (!s) return 'ok';
+    if (/no.?show|не се яви|не е дош|неявя/i.test(s)) return 'ns';
+    if (/cancel|отказ|анулир|отмен|declin|reject/i.test(s)) return 'cx';
+    if (/seat|finish|complet|arriv|visited|done|настан|приключ/i.test(s)) return 'ok';
+    if (!/одобр|потвърд|confirm|new|pending|wait|чака|списък|book|request/i.test(s) && unknown && !unknown.includes(s)) unknown.push(s);
+    return 'bk'; };
   const short = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, KEEP_NOTE);
   /* the file as reservations: { rid, key, name, email, phone, d, t, p, tb, a, s, nt, in, o, tg } */
   K.parseReservations = function (text) {
@@ -96,7 +103,7 @@
     const missing = []; if (at.date == null && at.when == null && at.time == null) missing.push('date'); if (at.name == null && at.first == null) missing.push('name');
     if (missing.length) return { list: [], missing: missing };
     const g = (r, k) => (at[k] == null ? '' : String(r[at[k]] || '').trim());
-    const list = [];
+    const list = [], unknown = [];
     rows.slice(1).forEach((r) => {
       const name = short(g(r, 'name') || [g(r, 'first'), g(r, 'last')].filter(Boolean).join(' ')).slice(0, 80);
       const d = dateOf(g(r, 'date') || g(r, 'when')) || dateOf(g(r, 'time')); if (!d) return;
@@ -104,9 +111,9 @@
       const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
       const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 20);
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
-        s: statusOf(g(r, 'status')), nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
+        s: statusOf(g(r, 'status'), unknown), nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
-    return { list: list, missing: [] };
+    return { list: list, missing: [], unknown: unknown.slice(0, 8) };
   };
 
   /* ---------- the guest book: 32 packs, each a few hundred guests ---------- */
@@ -145,13 +152,16 @@
     return K.loadGuests(true).then((pack) => {
       const dirty = {};
       /* the same person books once with an email and once with only a phone: either one finds them */
-      const tel = (x) => { const d = String(x || '').replace(/\D/g, '').slice(-9); return d.length >= 7 ? d : ''; }, byMail = {}, byTel = {};
-      Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => { const g = pack[p][id]; if (g.e) byMail[g.e] = id; if (tel(g.ph)) byTel[tel(g.ph)] = id; }));
+      const tel = (x) => { const d = String(x || '').replace(/\D/g, '').slice(-9); return d.length >= 7 ? d : ''; }, byMail = {}, byTel = {}, byName = {};
+      const nm = (x) => K.normName(x), known = (id, n) => { if (!n) return; (byName[n] = byName[n] || []).includes(id) || byName[n].push(id); };
+      Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => { const g = pack[p][id]; if (g.e) byMail[g.e] = id; if (tel(g.ph)) byTel[tel(g.ph)] = id; known(id, nm(g.n)); }));
       list.forEach((r) => {
-        const gid = (r.email && byMail[r.email]) || (tel(r.phone) && byTel[tel(r.phone)]) || gidOf(r.key), pid = packOf(gid), g = pack[pid][gid] || (pack[pid][gid] = { n: r.name, e: '', ph: '', tg: '', v: [] });
+        /* no phone and no email: a name only one guest has is that guest */
+        const only = !r.email && !tel(r.phone) && (byName[nm(r.name)] || []).length === 1 ? byName[nm(r.name)][0] : '';
+        const gid = (tel(r.phone) && byTel[tel(r.phone)]) || (r.email && byMail[r.email]) || only || gidOf(r.key), pid = packOf(gid), g = pack[pid][gid] || (pack[pid][gid] = { n: r.name, e: '', ph: '', tg: '', v: [] });
         if (r.name && (!g.n || r.d >= (g.nd || ''))) { g.n = r.name; g.nd = r.d; }
         if (r.email) g.e = r.email; if (r.phone) g.ph = r.phone; if (r.tg) g.tg = r.tg;
-        if (r.email) byMail[r.email] = gid; if (tel(r.phone)) byTel[tel(r.phone)] = gid;
+        if (r.email) byMail[r.email] = gid; if (tel(r.phone)) byTel[tel(r.phone)] = gid; known(gid, nm(r.name));
         const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, nt: r.nt, in: r.in, o: r.o };
         Object.keys(v).forEach((k) => { if (v[k] === '' || v[k] === 0) delete v[k]; }); v.r = r.rid; v.d = r.d; v.s = r.s;
         const i = g.v.findIndex((x) => x.r === r.rid);
@@ -259,16 +269,16 @@
     const pid = packOf(S.id), g = D.guestPack && D.guestPack[pid] && D.guestPack[pid][S.id];
     if (!g) { K.loadGuests().then(() => { if (!(D.guestPack[pid] || {})[S.id]) ui.sheet = null; K.render(); }, K.writeFailed); return K.sheet('Guest', K.loadingBox('Loading the guest')); }
     const vs = (g.v || []).slice().sort((a, b) => b.d.localeCompare(a.d)), today = K.day(0), n = came(g, today).length;
-    const ST = { ok: '', cx: 'Cancelled', ns: 'No-show' };
+    const ST = { ok: '', bk: 'Not marked as seated', cx: 'Cancelled', ns: 'No-show' };
     return K.sheet(g.n || 'Guest', h('div', { class: 'stack gprof' },
       h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(n)), 'visits'),
         h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'ns').length)), 'no-shows'), h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'cx').length)), 'cancelled')),
       g.e || g.ph ? h('p', { class: 'gprof-contact' }, g.e ? h('a', { href: 'mailto:' + g.e }, g.e) : null, g.e && g.ph ? ' · ' : '', g.ph ? h('a', { href: 'tel:' + g.ph.replace(/[^\d+]/g, '') }, g.ph) : null) : null,
       g.tg ? h('p', { class: 'muted' }, g.tg) : null,
       h('h3', { class: 'block-title' }, 'Reservations'),
-      h('ul', { class: 'gprof-visits' }, vs.map((v) => h('li', { class: v.s !== 'ok' ? 'off' : v.d >= today ? 'next' : '' },
+      h('ul', { class: 'gprof-visits' }, vs.map((v) => h('li', { class: v.s === 'cx' || v.s === 'ns' ? 'off' : v.d >= today ? 'next' : '' },
         h('b', null, K.prettyDate(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
-        h('span', { class: 'muted' }, [v.d >= today && v.s === 'ok' ? 'Coming up' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
+        h('span', { class: 'muted' }, [v.d >= today && (v.s === 'ok' || v.s === 'bk') ? 'Coming up' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
         v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
       h('button', { type: 'button', class: 'btn danger', onclick: () => { if (!S.sure) { S.sure = true; K.render(); return; } ui.sheet = null; K.forgetGuest(S.id).then(() => K.toast('The guest is deleted from the book.')); } }, S.sure ? 'Tap again to delete for good' : 'Delete this guest'),
       h('p', { class: 'hint' }, 'Deleting removes the guest and every visit from the book. Use it when a guest asks for their data to be removed.')), { wide: true });
@@ -288,6 +298,7 @@
       h('p', null, 'Export the reservations from the reservation tool as an Excel or CSV file and pick the file here. Bring in the full history once, then a fresh export before service so tonight is up to date.'),
       h('p', { class: 'hint' }, 'The file needs a date and a guest name. It also reads: time, guests, table, area, status, email, phone, notes, occasion, tags. A reservation already in the book is updated, never doubled.'),
       S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', class: 'gimp-file', 'aria-label': 'The reservations file', onchange: pick }),
+      P && P.unknown && P.unknown.length ? h('p', { class: 'banner' }, 'Statuses the book does not know, kept as booked: ' + P.unknown.join(', ')) : null,
       P && P.missing.length ? h('p', { class: 'banner bad' }, 'This file cannot be read: no column for the ' + P.missing.join(' and the ') + '.') : null,
       P && !P.missing.length && !list.length ? h('p', { class: 'banner bad' }, 'No reservations found in this file.') : null,
       list.length ? h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(list.length)), 'reservations'), h('span', null, h('b', { class: 'mono' }, String(keys.size)), 'guests'),
