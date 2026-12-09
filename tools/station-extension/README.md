@@ -81,4 +81,7 @@ It answers with what it understood, in numbers only: `{ ok, errors, sales: { lin
 Without `save`, the sales open on the "Check what was read" page for a manager to look at and save. A day that is
 already in the book is replaced for the hours the new lines cover, so reading a day twice doubles nothing.
 
+With no script at all: copy the rows (headings included) from a table or a sheet, open **Bring in sales from Hype**
+in the back office and paste (Ctrl+V). They are read like a file and shown for checking before Save.
+
 To try it without touching the restaurant's numbers, use the demo: `…/office/?demo`. It lives in that browser only.

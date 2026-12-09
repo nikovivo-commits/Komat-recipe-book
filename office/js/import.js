@@ -231,6 +231,16 @@
     Object.keys(byCal).forEach((c) => byCal[c].forEach((row) => { n++; const b = bizOf(c, row[0]); (biz[b] = biz[b] || []).push(row); }));
     return { byCal: byCal, biz: biz, skipped: skipped, noDate: noDate, n: n };
   }
+  /* Rows copied from a table or a sheet and pasted on this page are read as if they were a file: the quick way
+     from a report on the screen, with no file in between. Only on the first step, and never while typing. */
+  document.addEventListener('paste', (e) => {
+    const S = ui.imp, a = document.activeElement, tg = a && a.tagName;
+    if (ui.view !== 'import' || ui.sheet || (S && S.step !== 'pick') || !K.canEdit() || tg === 'INPUT' || tg === 'TEXTAREA') return;
+    const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    if (text.split(/\r?\n/).filter((l) => /[\t;,]/.test(l)).length < 2) return;
+    e.preventDefault();
+    take([new File([text], 'Pasted rows', { type: 'text/plain' })]);
+  });
   const openFiles = () => K.pickFile('.csv,.txt,.xls,.xlsx,.xml,.html,.htm,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true, take);
 
   K.V.import = function () {
@@ -251,7 +261,8 @@
         h('li', null, 'Choose the day, or a whole week or month, and press ', h('b', null, 'CSV'), ' (or XLS) to save the file.'),
         h('li', null, 'Open that file here. Several files at once is fine.')),
       h('button', { class: 'btn primary wide big', type: 'button', disabled: S.busy ? true : null, onclick: openFiles }, K.icon('upload'), S.busy ? 'Reading…' : 'Open the Hype file'),
-      h('p', { class: 'hint' }, 'You see what was understood before anything is saved. A day that is already here is replaced for the hours the new file covers, so the same file can be opened twice without counting anything double.'));
+      h('p', { class: 'hint' }, 'You see what was understood before anything is saved. A day that is already here is replaced for the hours the new file covers, so the same file can be opened twice without counting anything double.'),
+      h('p', { class: 'hint' }, 'Rows copied from a table or a sheet, headings included, can be pasted on this page as well (Ctrl+V).'));
     body.append(drop);
     if (S.err) body.append(h('p', { class: 'banner bad', role: 'alert' }, S.err));
     /* no file at all: the restaurant computer reads the lines off its open Hype page (osync.js) */
