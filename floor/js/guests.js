@@ -109,7 +109,7 @@
       const d = dateOf(g(r, 'date') || g(r, 'when')) || dateOf(g(r, 'time')); if (!d) return;
       const email = g(r, 'email').toLowerCase(), phone = g(r, 'phone'), digits = phone.replace(/\D/g, '').slice(-9);
       const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
-      const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 80);
+      const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 200);
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
         s: statusOf(g(r, 'status'), unknown), nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
@@ -157,9 +157,9 @@
     return K.loadGuests(true).then((pack) => {
       const dirty = {};
       /* the same person books once with an email and once with only a phone: either one finds them */
-      const tel = (x) => { const d = String(x || '').replace(/\D/g, '').slice(-9); return d.length >= 7 ? d : ''; }, byMail = {}, byTel = {}, byName = {};
+      const tel = (x) => { const d = String(x || '').replace(/\D/g, '').slice(-9); return d.length >= 7 ? d : ''; }, byMail = {}, byTel = {}, byName = {}, owner = {};
       const nm = (x) => K.normName(x), known = (id, n) => { if (!n) return; (byName[n] = byName[n] || []).includes(id) || byName[n].push(id); };
-      Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => { const g = pack[p][id]; if (g.e) byMail[g.e] = id; if (tel(g.ph)) byTel[tel(g.ph)] = id; known(id, nm(g.n)); }));
+      Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => { const g = pack[p][id]; if (g.e) byMail[g.e] = id; if (tel(g.ph)) byTel[tel(g.ph)] = id; known(id, nm(g.n)); (g.v || []).forEach((v) => { (owner[v.r] = owner[v.r] || []).push(id); }); }));
       list.forEach((r) => {
         /* no phone and no email: a name only one guest has is that guest */
         const only = !r.email && !tel(r.phone) && (byName[nm(r.name)] || []).length === 1 ? byName[nm(r.name)][0] : '';
@@ -167,6 +167,10 @@
         if (r.name && (!g.n || r.d >= (g.nd || ''))) { g.n = r.name; g.nd = r.d; }
         if (r.email) g.e = r.email; if (r.phone) g.ph = r.phone; if (r.tg) g.tg = r.tg;
         if (r.email) byMail[r.email] = gid; if (tel(r.phone)) byTel[tel(r.phone)] = gid; known(gid, nm(r.name));
+        /* a reservation lives with one guest: a copy an earlier load left with someone else is taken away */
+        (owner[r.rid] || []).forEach((old) => { if (old === gid) return; const op = packOf(old), og = pack[op][old]; if (!og) return;
+          og.v = (og.v || []).filter((x) => x.r !== r.rid); dirty[op] = true; if (!og.v.length) delete pack[op][old]; });
+        owner[r.rid] = [gid];
         const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, nt: r.nt, in: r.in, o: r.o };
         Object.keys(v).forEach((k) => { if (v[k] === '' || v[k] === 0) delete v[k]; }); v.r = r.rid; v.d = r.d; v.s = r.s;
         const i = g.v.findIndex((x) => x.r === r.rid);
