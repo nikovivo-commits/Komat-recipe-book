@@ -129,7 +129,8 @@
     });
   };
   const allGuests = () => { const out = []; Object.keys(D.guestPack || {}).forEach((p) => Object.keys(D.guestPack[p]).forEach((id) => out.push(Object.assign({ id: id }, D.guestPack[p][id])))); return out; };
-  const came = (g, before) => (g.v || []).filter((v) => v.s === 'ok' && v.d < before);
+  /* came: seated or finished, or booked with a bill on their table at their time */
+  const came = (g, before) => (g.v || []).filter((v) => (v.s === 'ok' || (v.s === 'bk' && v.b)) && v.d < before);
   /* the briefing for one day, written out of the guest book so a waiter's phone reads one small page */
   function dayDoc(date, pack) {
     const today = K.day(0), list = [];
@@ -190,6 +191,10 @@
   const num = (x) => { const n = parseFloat(String(x || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
   const mins = (t) => { const m = String(t || '').match(/^(\d{2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
   const tname = (x) => String(x || '').toLowerCase().replace(/^(маса|table|tbl|т|t)[\s.№#]*/, '').replace(/[^a-z0-9а-я]/g, '');
+  /* the reservation tool and the till name some tables differently: the tool writes the garden and hall tables
+     with an extra zero (190 is the till's 19, 2100 its 210) and the bar stools as B1 to B3 (the till's Стол 1 to 3) */
+  const tillTable = (x) => { const k = tname(x), n = /^\d+$/.test(k) ? +k : 0, m = k.match(/^b(\d)$/);
+    return m ? 'стол' + m[1] : n >= 190 && n % 10 === 0 ? String(n / 10) : k; };
   K.parseBills = function (text) {
     const rows = K.parseCsv(text); if (rows.length < 2) return { bills: [], missing: ['date', 'table', 'item'] };
     const hd = rows[0].map(norm), at = {};
@@ -213,17 +218,23 @@
     return K.loadGuests(true).then((pack) => {
       const byDay = {}; bills.forEach((b) => { (byDay[b.d] = byDay[b.d] || []).push(b); b.m = mins(b.t); b.k = tname(b.tb); });
       const dirty = {}; let hit = 0, tried = 0;
+      /* every visit with a table against every bill on that table that day; the closest pairs are taken first,
+         so two seatings on one table each get their own bill. A day the file covers is matched afresh. */
+      const pairs = [];
       Object.keys(pack).forEach((pid) => Object.keys(pack[pid]).forEach((gid) => (pack[pid][gid].v || []).forEach((v) => {
-        if (!v.tb || v.s === 'cx' || v.s === 'ns' || !byDay[v.d]) return;
+        if (!byDay[v.d]) return;
+        if (v.b) { delete v.b; dirty[pid] = true; }
+        if (!v.tb || v.s === 'cx' || v.s === 'ns') return;
         tried++;
-        const tabs = String(v.tb).split(/\s*[+,;/]\s*/).map(tname).filter(Boolean), at = mins(v.t);
-        const c = byDay[v.d].filter((b) => !b.used && tabs.includes(b.k)).map((b) => ({ b: b, gap: at == null || b.m == null ? 0 : b.m - at }))
-          .filter((x) => x.gap >= -45 && x.gap <= 120).sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap))[0];
-        if (!c) return;
-        c.b.used = true; hit++; dirty[pid] = true;
-        const it = Object.keys(c.b.items).slice(0, 25).map((k) => [k, Math.round(c.b.items[k] * 100) / 100]);
-        v.b = c.b.tot ? { tot: Math.round(c.b.tot * 100) / 100, it: it } : { it: it };
+        const tabs = String(v.tb).split(/\s*[+,;/]\s*/).map(tillTable).filter(Boolean), at = mins(v.t);
+        byDay[v.d].forEach((b) => { if (!tabs.includes(b.k)) return; const gap = at == null || b.m == null ? 0 : b.m - at; if (gap >= -45 && gap <= 120) pairs.push({ v: v, b: b, pid: pid, gap: Math.abs(gap) }); });
       })));
+      pairs.sort((x, y) => x.gap - y.gap).forEach((x) => {
+        if (x.b.used || x.v.b) return;
+        x.b.used = true; hit++; dirty[x.pid] = true;
+        const it = Object.keys(x.b.items).slice(0, 25).map((k) => [k, Math.round(x.b.items[k] * 100) / 100]);
+        x.v.b = x.b.tot ? { tot: Math.round(x.b.tot * 100) / 100, it: it } : { it: it };
+      });
       const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
       if (big) return Promise.reject(new Error('too-big'));
       const jobs = Object.keys(dirty).map((pid) => () => K.db.doc('guestpack/' + pid).set({ g: pack[pid], updated: Date.now() }));
@@ -352,7 +363,7 @@
       h('h3', { class: 'block-title' }, 'Reservations'),
       h('ul', { class: 'gprof-visits' }, vs.map((v) => h('li', { class: v.s === 'cx' || v.s === 'ns' ? 'off' : v.d >= today ? 'next' : '' },
         h('b', null, K.prettyDate(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
-        h('span', { class: 'muted' }, [v.d >= today && (v.s === 'ok' || v.s === 'bk') ? 'Coming up' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
+        h('span', { class: 'muted' }, [v.d >= today && (v.s === 'ok' || v.s === 'bk') ? 'Coming up' : v.s === 'bk' && v.b ? '' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
         v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null,
         v.b ? h('p', { class: 'gprof-bill' }, h('span', { class: 'label' }, 'Ordered'), ' ', v.b.it.map((i) => (i[1] > 1 && Number.isInteger(i[1]) ? i[1] + ' × ' : '') + i[0]).join(', '), v.b.tot ? h('b', null, ' · ' + (v.d < '2026-01-01' ? String(v.b.tot).replace('.', ',') + ' лв' : K.price(v.b.tot))) : null) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
       h('button', { type: 'button', class: 'btn danger', onclick: () => { if (!S.sure) { S.sure = true; K.render(); return; } ui.sheet = null; K.forgetGuest(S.id).then(() => K.toast('The guest is deleted from the book.')); } }, S.sure ? 'Tap again to delete for good' : 'Delete this guest'),
