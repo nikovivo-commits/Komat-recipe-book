@@ -7,6 +7,9 @@
   const longDate = (ds) => K.prettyDate(ds, { weekday: 'long', day: 'numeric', month: 'long' });
   const shift = (ds, n) => K.ymd(K.addDays(K.parseYmd(ds), n));
   const goImport = () => { ui.imp = null; K.go('import'); };
+  /* Refresh: the restaurant computer reads the day off Hype (osync.js). Today, unless another day was picked.
+     Nothing shows where no restaurant computer has been set up. */
+  const syncBar = (ds) => (ui.day && ds < K.bizDay() ? K.hypeBar('sales', ds, shift(ds, 1), 'Read this day again') : K.hypeBar('sales'));
 
   /* the day the page shows: the one picked, else today when it is in the book, else the last day that is */
   function shownDay() {
@@ -62,12 +65,14 @@
     const body = h('div', { class: 'wrap page o-page' }), ds = shownDay(), today = K.bizDay(), d = D.days[ds];
     body.append(K.pageTop(K.dayName(ds), longDate(ds), stepper(ds)));
     if (!D.daysLoaded) { body.append(K.loadingBox('Loading the sales')); return { body: body, solid: true }; }
+    const bar = syncBar(ds);
+    if (bar) body.append(bar);
 
     /* nothing in the book at all: what to do first */
     if (!K.lastDay()) {
       body.append(h('section', { class: 'o-first' },
         h('h2', null, 'No sales here yet'),
-        h('p', null, 'The numbers come from Hype as a file: the report “Detailed sales data”, saved with its CSV button. Open it here and this page fills in: the day’s takings, each waiter, the biggest bills.'),
+        h('p', null, bar ? 'Press Refresh and the restaurant computer reads today off Hype. A file works too: the report “Detailed sales data”, saved with its CSV button.' : 'The numbers come from Hype as a file: the report “Detailed sales data”, saved with its CSV button. Open it here and this page fills in: the day’s takings, each waiter, the biggest bills.'),
         K.canEdit() ? h('button', { type: 'button', class: 'btn light wide', onclick: goImport }, K.icon('upload'), 'Bring in the first file') : null,
         K.demo ? null : h('a', { class: 'linkish', href: 'office/?demo' }, 'See how it looks with made-up numbers')));
       sideCards(body, ds);
@@ -76,15 +81,15 @@
     if (!d) {
       const near = K.daysList().filter((x) => x < ds).pop();
       body.append(h('div', { class: 'empty' }, h('strong', null, ds === today ? 'Today is not in the book yet' : 'No sales for this day'),
-        ds === today ? 'Export today from Hype when the last table has paid, and open the file here.' : 'It was not brought in from Hype, or the restaurant was closed.',
+        ds === today ? (bar ? 'Press Refresh above and the restaurant computer reads today off Hype.' : 'Export today from Hype when the last table has paid, and open the file here.') : 'It was not brought in from Hype, or the restaurant was closed.',
         h('div', { class: 'btns center' },
-          K.canEdit() ? h('button', { class: 'btn primary', type: 'button', onclick: goImport }, K.icon('upload'), 'Bring in a file') : null,
+          K.canEdit() ? h('button', { class: 'btn' + (bar ? '' : ' primary'), type: 'button', onclick: goImport }, K.icon('upload'), 'Bring in a file') : null,
           near ? h('button', { class: 'btn', type: 'button', onclick: () => { ui.day = near; K.render(); } }, 'Show ' + K.shortDate(near)) : null)));
       sideCards(body, ds);
       return { body: body, solid: true };
     }
     if (ds !== today && !ui.day) body.append(h('p', { class: 'o-note' }, K.icon('clock'), h('span', null, 'Today is not in the book yet. This is the last day that is. '),
-      K.canEdit() ? h('button', { type: 'button', class: 'linkish', onclick: goImport }, 'Bring in today') : null));
+      K.canEdit() && !bar ? h('button', { type: 'button', class: 'linkish', onclick: goImport }, 'Bring in today') : null));
 
     /* the day's takings, and how it stands against a usual day of that weekday */
     const usual = K.usual(ds), k = K.kindsOfDay(d), avg = d.bills ? d.total / d.bills : 0;

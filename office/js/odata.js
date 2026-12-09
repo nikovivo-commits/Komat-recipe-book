@@ -405,6 +405,9 @@
       delete D.office.id;
       D.kinds = json(m.articles, {}); D.costs = json(m.costs, {}); D.importMaps = json(m.import, {});
       D.officeLoaded = true;
+      /* the Refresh request and the restaurant computer's answer (osync.js) */
+      if (K.setHypeSync) K.setHypeSync(m.hypesync);
+      if (K.demoStation) K.demoStation();
       K.snapCount();
     });
     list('purchases', (l) => { D.purchases = l; }, db.collection('purchases').where('date', '>=', K.day(-800)));

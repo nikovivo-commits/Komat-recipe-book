@@ -17,6 +17,12 @@
 .o-note { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--soft); font-size: .9rem; line-height: 1.45; }
 .o-note > .ico { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--muted); }
 .o-note .linkish { margin-left: 4px; }
+/* Refresh and what the restaurant computer last said */
+.o-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: .9rem; line-height: 1.4; }
+.o-sync .btn { flex: none; }
+.o-sync .btn .ico { width: 18px; height: 18px; }
+.o-sync > .muted { flex: 1; min-width: 180px; }
+.o-sync-line { margin: 0; font-size: .9rem; }
 .o-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .86rem; }
 .o-foot > .muted { flex: 1; min-width: 200px; }
 .o-first { display: grid; gap: 12px; justify-items: start; }
