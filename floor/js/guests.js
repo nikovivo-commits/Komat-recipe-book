@@ -1,0 +1,268 @@
+/* Guests: who is coming tonight, and what the house remembers about them. A floor manager brings in the
+   reservations export (a CSV file); the book groups it by guest (email, then phone, then name), keeps every
+   visit, and writes a short briefing for each coming day: who is a regular, who is new, the big tables, the
+   notes. Waiters read tonight's briefing; the full guest list, with emails and phones, is for floor managers.
+   Guest data lives only in the database, never in the app's code. */
+(function () {
+  'use strict';
+  const K = window.K, h = K.h, D = K.D, ui = K.ui;
+  const PACKS = 32, KEEP_NOTE = 300;
+  D.guestDay = null; D.guestPack = null;
+
+  /* ---------- reading the file ---------- */
+  K.parseCsv = function (text) {
+    text = String(text || '').replace(/^﻿/, '');
+    const head = text.slice(0, text.indexOf('\n') < 0 ? text.length : text.indexOf('\n'));
+    const sep = [',', ';', '\t', '|'].map((c) => [c, head.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === sep) { row.push(cur); cur = ''; }
+      else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else if (c !== '\r') cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter((r) => r.some((x) => String(x).trim()));
+  };
+  const COLS = {
+    rid: ['reservationid', 'id', 'bookingid', 'resid', 'reservation', 'number'],
+    name: ['guestname', 'name', 'guest', 'customer', 'fullname', 'client', 'customername'],
+    first: ['firstname', 'first'], last: ['lastname', 'last', 'surname', 'familyname'],
+    email: ['email', 'mail', 'emailaddress'], phone: ['phone', 'telephone', 'mobile', 'tel', 'phonenumber'],
+    date: ['date', 'reservationdate', 'day', 'bookingdate'], time: ['time', 'hour', 'reservationtime', 'starttime'],
+    when: ['datetime', 'start', 'startsat', 'dateandtime'],
+    party: ['partysize', 'guests', 'people', 'covers', 'pax', 'size', 'persons', 'numberofguests'],
+    table: ['table', 'tables', 'tablenumber', 'tablename'], area: ['area', 'room', 'section', 'zone'],
+    status: ['status', 'state'], note: ['guestnote', 'note', 'notes', 'comment', 'comments', 'request', 'specialrequest', 'specialrequests', 'message'],
+    internal: ['internalnote', 'staffnote', 'restaurantnote', 'internalnotes', 'privatenote'], tags: ['tags', 'tag', 'labels'], occasion: ['occasion', 'event'],
+  };
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9а-я]/g, '');
+  const hash = (str) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return ((b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0')); };
+  const dateOf = (s) => { s = String(s || '').trim(); let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    m = s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+  const timeOf = (s) => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+  const statusOf = (s) => (/no.?show|не се яви/i.test(s) ? 'ns' : /cancel|отказ|анулир|declin|reject/i.test(s) ? 'cx' : 'ok');
+  const short = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, KEEP_NOTE);
+  /* the file as reservations: { rid, key, name, email, phone, d, t, p, tb, a, s, nt, in, o, tg } */
+  K.parseReservations = function (text) {
+    const rows = K.parseCsv(text); if (rows.length < 2) return { list: [], missing: ['date', 'name'] };
+    const hd = rows[0].map(norm), at = {};
+    Object.keys(COLS).forEach((k) => { const i = hd.findIndex((x) => COLS[k].includes(x)); if (i >= 0) at[k] = i; });
+    const missing = []; if (at.date == null && at.when == null) missing.push('date'); if (at.name == null && at.first == null) missing.push('name');
+    if (missing.length) return { list: [], missing: missing };
+    const g = (r, k) => (at[k] == null ? '' : String(r[at[k]] || '').trim());
+    const list = [];
+    rows.slice(1).forEach((r) => {
+      const name = short(g(r, 'name') || [g(r, 'first'), g(r, 'last')].filter(Boolean).join(' ')).slice(0, 80);
+      const d = dateOf(g(r, 'date') || g(r, 'when')); if (!d) return;
+      const email = g(r, 'email').toLowerCase(), phone = g(r, 'phone'), digits = phone.replace(/\D/g, '').slice(-9);
+      const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
+      const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 20);
+      list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
+        s: statusOf(g(r, 'status')), nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
+    });
+    return { list: list, missing: [] };
+  };
+
+  /* ---------- the guest book: 32 packs, each a few hundred guests ---------- */
+  const gidOf = (key) => 'g' + hash(key);
+  const packOf = (gid) => 'p' + String(parseInt(gid.slice(1, 3), 16) % PACKS).padStart(2, '0');
+  const packIds = () => Array.from({ length: PACKS }, (_, i) => 'p' + String(i).padStart(2, '0'));
+  K.loadGuests = function (force) {
+    if (D.guestPack && !force) return Promise.resolve(D.guestPack);
+    if (K.demo && K.mode !== 'firebase') { D.guestPack = demoPack(); return Promise.resolve(D.guestPack); }
+    return Promise.all(packIds().map((id) => K.db.doc('guestpack/' + id).get().then((s) => [id, (s.exists !== false && s.data && s.data()) || null]))).then((all) => {
+      const pack = {}; all.forEach((x) => { pack[x[0]] = K.clone((x[1] && x[1].g) || {}); });
+      D.guestPack = pack; return pack;
+    });
+  };
+  const allGuests = () => { const out = []; Object.keys(D.guestPack || {}).forEach((p) => Object.keys(D.guestPack[p]).forEach((id) => out.push(Object.assign({ id: id }, D.guestPack[p][id])))); return out; };
+  const came = (g, before) => (g.v || []).filter((v) => v.s === 'ok' && v.d < before);
+  /* the briefing for one day, written out of the guest book so a waiter's phone reads one small page */
+  function dayDoc(date, pack) {
+    const today = K.day(0), list = [];
+    Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((gid) => {
+      const g = pack[p][gid];
+      (g.v || []).forEach((v) => {
+        if (v.d !== date || v.s === 'cx') return;
+        const past = came(g, v.d < today ? v.d : today).sort((a, b) => b.d.localeCompare(a.d));
+        list.push({ gid: gid, rid: v.r, name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
+          n: past.length, last: past.length ? past[0].d : '', first: past.length ? past[past.length - 1].d : '', ns: (g.v || []).filter((x) => x.s === 'ns').length,
+          hist: past.filter((x) => x.nt || x.in || x.o).slice(0, 3).map((x) => ({ d: x.d, nt: [x.o, x.nt, x.in].filter(Boolean).join(' · ').slice(0, 200) })) });
+      });
+    }));
+    list.sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
+    return { date: date, list: list, updated: Date.now() };
+  }
+  /* bring a file in: merge by reservation, rewrite the packs that changed and the briefings from yesterday on */
+  K.importReservations = function (list, say) {
+    say = say || (() => {});
+    return K.loadGuests(true).then((pack) => {
+      const dirty = {};
+      list.forEach((r) => {
+        const gid = gidOf(r.key), pid = packOf(gid), g = pack[pid][gid] || (pack[pid][gid] = { n: r.name, e: '', ph: '', tg: '', v: [] });
+        if (r.name && (!g.n || r.d >= (g.nd || ''))) { g.n = r.name; g.nd = r.d; }
+        if (r.email) g.e = r.email; if (r.phone) g.ph = r.phone; if (r.tg) g.tg = r.tg;
+        const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, nt: r.nt, in: r.in, o: r.o };
+        Object.keys(v).forEach((k) => { if (v[k] === '' || v[k] === 0) delete v[k]; }); v.r = r.rid; v.d = r.d; v.s = r.s;
+        const i = g.v.findIndex((x) => x.r === r.rid);
+        if (i >= 0) g.v[i] = v; else g.v.push(v);
+        dirty[pid] = true;
+      });
+      const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
+      if (big) return Promise.reject(new Error('too-big'));
+      const from = K.day(-1), dates = {};
+      for (let i = -1; i <= 14; i++) dates[K.day(i)] = true;
+      list.forEach((r) => { if (r.d >= from) dates[r.d] = true; });
+      const jobs = Object.keys(dirty).map((pid) => () => K.db.doc('guestpack/' + pid).set({ g: pack[pid], updated: Date.now() }))
+        .concat(Object.keys(dates).sort().map((d) => () => K.db.doc('guestdays/' + d).set(dayDoc(d, pack))));
+      let done = 0;
+      const run = () => { const j = jobs.shift(); if (!j) return Promise.resolve(); return j().then(() => { say(++done, done + jobs.length); return run(); }); };
+      return Promise.all([run(), run(), run(), run()]).then(() => ({ guests: allGuests().length, days: Object.keys(dates).length }));
+    });
+  };
+  K.forgetGuest = function (gid) {
+    const pid = packOf(gid), g = D.guestPack && D.guestPack[pid] && D.guestPack[pid][gid]; if (!g) return Promise.resolve();
+    const dates = (g.v || []).map((v) => v.d).filter((d) => d >= K.day(-1));
+    delete D.guestPack[pid][gid];
+    return K.db.doc('guestpack/' + pid).set({ g: D.guestPack[pid], updated: Date.now() })
+      .then(() => Promise.all(Array.from(new Set(dates)).map((d) => K.db.doc('guestdays/' + d).set(dayDoc(d, D.guestPack))))).then(() => K.refresh(true), K.writeFailed);
+  };
+
+  /* ---------- tonight's page of the book ---------- */
+  let watching = '', stop = null;
+  function watch() {
+    const d = K.day(0); if (watching === d || !K.db) return; watching = d;
+    try { if (stop) stop(); stop = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.guestDay = (s.exists !== false && s.data && s.data()) || null; D.guestDenied = false; K.refresh(); }, () => { D.guestDenied = true; K.refresh(); }); } catch (e) { /* no database yet */ }
+  }
+  const tonight = () => { watch(); const doc = D.guestDay && D.guestDay.date === K.day(0) ? D.guestDay : null; return doc || (K.demo ? demoDay() : null); };
+  K.guestsTonight = tonight;
+  const nice = (ds) => K.prettyDate(ds, { day: 'numeric', month: 'short', year: ds.slice(0, 4) === K.day(0).slice(0, 4) ? undefined : 'numeric' });
+  const visitLine = (r) => (r.n ? 'Visit no. ' + (r.n + 1) + ' · last here ' + nice(r.last) : 'First visit');
+  const where = (r) => [r.t, r.p ? (r.p === 1 ? '1 guest' : r.p + ' guests') : '', r.tb ? 'table ' + r.tb : '', r.a].filter(Boolean).join(' · ');
+  const special = (r) => /birthday|рожден|anniv|годишн|юбил|proposal|предложен/i.test([r.o, r.nt, r.in].join(' '));
+  const allergy = (r) => /allerg|алерг|celiac|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен/i.test([r.nt, r.in, r.tg].join(' '));
+  function guestRow(r, full) {
+    const tags = [r.n >= 4 ? ['Regular', 'reg'] : null, r.p >= 6 ? ['Group', 'grp'] : null, special(r) ? ['Occasion', 'occ'] : null, allergy(r) ? ['Diet / allergy', 'alg'] : null, r.ns >= 2 ? ['No-shows: ' + r.ns, 'ns'] : null].filter(Boolean);
+    return h('div', { class: 'gst' + (r.n ? ' back' : '') },
+      h('div', { class: 'gst-top' }, h('b', { class: 'gst-name' }, r.name || 'Guest'), h('span', { class: 'gst-when mono' }, r.t || '')),
+      h('span', { class: 'muted' }, where(Object.assign({}, r, { t: '' }))),
+      h('span', { class: 'gst-visit' + (r.n ? ' back' : '') }, visitLine(r)),
+      tags.length ? h('span', { class: 'gst-tags' }, tags.map((t) => h('span', { class: 'gtag ' + t[1] }, t[0]))) : null,
+      r.o || r.nt ? h('p', { class: 'gst-note' }, [r.o, r.nt].filter(Boolean).join(' · ')) : null,
+      r.in ? h('p', { class: 'gst-note in' }, h('span', { class: 'label' }, 'House note'), ' ', r.in) : null,
+      full !== false && r.hist && r.hist.length ? h('ul', { class: 'gst-hist' }, r.hist.map((x) => h('li', null, h('span', { class: 'muted' }, nice(x.d) + ': '), x.nt))) : null,
+      full && K.canEdit() && r.gid ? h('button', { type: 'button', class: 'link-btn', onclick: () => { ui.sheet = { type: 'guest', id: r.gid }; K.render(); } }, 'Open the profile') : null);
+  }
+  /* the card on Tonight: the numbers, then the guests worth a word before service */
+  K.guestBrief = function () {
+    const doc = tonight();
+    if (!doc) return K.canEdit() ? h('button', { type: 'button', class: 'to-card to-link', onclick: () => K.go('guests') }, K.icon('team'),
+      h('span', { class: 'to-txt' }, h('b', null, 'Guests tonight'), h('span', { class: 'muted' }, D.guestDenied ? 'Not readable yet: the new database rules are not published.' : 'Bring in the reservations to see who is coming.')), K.icon('next')) : null;
+    const list = doc.list || [], covers = list.reduce((a, r) => a + (r.p || 0), 0);
+    const back = list.filter((r) => r.n), key = list.filter((r) => r.n >= 2 || r.p >= 6 || special(r) || allergy(r) || r.in).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
+    return h('section', { class: 'to-card to-guests' },
+      h('div', { class: 'to-h' }, K.icon('team'), h('h2', null, 'Guests tonight'), h('button', { type: 'button', class: 'to-see', onclick: () => K.go('guests') }, 'See all ' + list.length)),
+      list.length ? h('div', { class: 'gst-nums' },
+        h('span', null, h('b', { class: 'mono' }, String(list.length)), 'reservations'), h('span', null, h('b', { class: 'mono' }, String(covers)), 'guests'),
+        h('span', null, h('b', { class: 'mono' }, String(back.length)), 'returning'), h('span', null, h('b', { class: 'mono' }, String(list.length - back.length)), 'new'))
+        : h('p', { class: 'to-fine' }, 'No reservations for tonight yet.'),
+      key.length ? h('div', { class: 'gst-list' }, key.slice(0, 6).map((r) => guestRow(r, false))) : null,
+      key.length > 6 ? h('button', { type: 'button', class: 'to-more', onclick: () => K.go('guests') }, 'See all ' + list.length + ' reservations') : null,
+      h('p', { class: 'hint gst-age' }, 'Reservations as of ' + new Date(doc.updated || Date.now()).toLocaleString(K.locale || 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+  };
+
+  /* ---------- the Guests page ---------- */
+  K.V.guests = function () {
+    const doc = tonight(), list = (doc && doc.list) || [], edit = K.canEdit();
+    const body = h('div', { class: 'page' });
+    body.append(K.pageHead('Guests', list.length ? list.length + ' reservations tonight' : 'Who is coming, and what we remember', null, '', 'guests-head'));
+    const w = h('div', { class: 'wrap guests' });
+    body.append(w);
+    if (edit) w.append(h('div', { class: 'btns' },
+      h('button', { class: 'btn primary', type: 'button', onclick: () => { ui.sheet = { type: 'guestimport' }; K.render(); } }, K.icon('plus'), 'Bring in reservations'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { ui.guestAll = !ui.guestAll; if (ui.guestAll) K.loadGuests().then(() => K.render(), K.writeFailed); K.render(); } }, K.icon('search'), ui.guestAll ? 'Tonight' : 'All guests')));
+    if (edit && ui.guestAll) { w.append(allList()); return { body: body }; }
+    w.append(h('h2', { class: 'block-title' }, 'Tonight'));
+    if (!doc) w.append(h('p', { class: 'none' }, D.guestDenied ? 'Not readable yet: the new database rules are not published.' : edit ? 'No reservations brought in yet. Export them from the reservation tool and bring the file in here.' : 'The floor manager has not brought in tonight\'s reservations yet.'));
+    else if (!list.length) w.append(h('p', { class: 'none' }, 'No reservations for tonight.'));
+    list.forEach((r) => w.append(guestRow(r, true)));
+    if (doc) w.append(h('p', { class: 'hint' }, 'Guest details are for looking after the guest. Do not share them outside the restaurant.'));
+    return { body: body };
+  };
+  function allList() {
+    if (!D.guestPack) return K.loadingBox('Loading the guests');
+    const q = String(ui.guestQ || '').trim(), today = K.day(0);
+    let gs = allGuests().map((g) => Object.assign(g, { c: came(g, today).length, l: (g.v || []).reduce((a, v) => (v.s === 'ok' && v.d < today && v.d > a ? v.d : a), '') }));
+    const total = gs.length;
+    gs = q ? gs.filter((g) => K.matches([g.n, g.e, g.ph].join(' '), q)) : gs;
+    gs.sort((a, b) => b.c - a.c || b.l.localeCompare(a.l));
+    return h('div', { class: 'stack' },
+      K.searchBox('guestq', ui.guestQ || '', 'A name, an email, a phone', (v) => { ui.guestQ = v; K.render(); }),
+      h('p', { class: 'muted' }, q ? gs.length + ' of ' + total + ' guests' : total + ' guests · the most visits first'),
+      h('div', { class: 'to-rows' }, gs.slice(0, 60).map((g) => h('button', { type: 'button', class: 'to-row framed gst-pick', onclick: () => { ui.sheet = { type: 'guest', id: g.id }; K.render(); } },
+        h('span', { class: 'gst-count mono' }, String(g.c)),
+        h('span', { class: 'to-txt' }, h('b', null, g.n || 'Guest'), h('span', { class: 'muted' }, g.l ? 'Last here ' + nice(g.l) : 'Not been yet')), K.icon('next')))));
+  }
+  K.SHEETS.guest = function (S) {
+    const pid = packOf(S.id), g = D.guestPack && D.guestPack[pid] && D.guestPack[pid][S.id];
+    if (!g) { K.loadGuests().then(() => { if (!(D.guestPack[pid] || {})[S.id]) ui.sheet = null; K.render(); }, K.writeFailed); return K.sheet('Guest', K.loadingBox('Loading the guest')); }
+    const vs = (g.v || []).slice().sort((a, b) => b.d.localeCompare(a.d)), today = K.day(0), n = came(g, today).length;
+    const ST = { ok: '', cx: 'Cancelled', ns: 'No-show' };
+    return K.sheet(g.n || 'Guest', h('div', { class: 'stack gprof' },
+      h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(n)), 'visits'),
+        h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'ns').length)), 'no-shows'), h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'cx').length)), 'cancelled')),
+      g.e || g.ph ? h('p', { class: 'gprof-contact' }, g.e ? h('a', { href: 'mailto:' + g.e }, g.e) : null, g.e && g.ph ? ' · ' : '', g.ph ? h('a', { href: 'tel:' + g.ph.replace(/[^\d+]/g, '') }, g.ph) : null) : null,
+      g.tg ? h('p', { class: 'muted' }, g.tg) : null,
+      h('h3', { class: 'block-title' }, 'Reservations'),
+      h('ul', { class: 'gprof-visits' }, vs.map((v) => h('li', { class: v.s !== 'ok' ? 'off' : v.d >= today ? 'next' : '' },
+        h('b', null, K.prettyDate(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
+        h('span', { class: 'muted' }, [v.d >= today && v.s === 'ok' ? 'Coming up' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
+        v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
+      h('button', { type: 'button', class: 'btn danger', onclick: () => { if (!S.sure) { S.sure = true; K.render(); return; } ui.sheet = null; K.forgetGuest(S.id).then(() => K.toast('The guest is deleted from the book.')); } }, S.sure ? 'Tap again to delete for good' : 'Delete this guest'),
+      h('p', { class: 'hint' }, 'Deleting removes the guest and every visit from the book. Use it when a guest asks for their data to be removed.')), { wide: true });
+  };
+  K.SHEETS.guestimport = function (S) {
+    const P = S.parsed, list = (P && P.list) || [];
+    const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader();
+      rd.onload = () => { S.parsed = K.parseReservations(String(rd.result || '')); S.file = f.name; K.render(); }; rd.readAsText(f); };
+    const go = () => { S.busy = 'Reading the book'; K.render();
+      K.importReservations(list, (a, b) => { S.busy = 'Saving ' + a + ' of ' + b; K.render(); }).then((r) => { ui.sheet = null; K.toast('Brought in: ' + list.length + ' reservations, ' + r.guests + ' guests in the book.'); K.render(); },
+        (e) => { S.busy = ''; if (e && e.message === 'too-big') K.toast('This file is too large for the book. Bring it in a year at a time.', { tone: 'bad' }); else K.writeFailed(e); K.render(); }); };
+    const dates = list.map((r) => r.d).sort(), today = K.day(0), keys = new Set(list.map((r) => r.key));
+    return K.sheet('Bring in reservations', h('div', { class: 'stack' },
+      h('p', null, 'Export the reservations from the reservation tool as a CSV file and pick the file here. Bring in the full history once, then a fresh export before service so tonight is up to date.'),
+      h('p', { class: 'hint' }, 'The file needs a date and a guest name. It also reads: time, guests, table, area, status, email, phone, notes, occasion, tags. A reservation already in the book is updated, never doubled.'),
+      S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,text/csv,text/plain', class: 'gimp-file', 'aria-label': 'The reservations file', onchange: pick }),
+      P && P.missing.length ? h('p', { class: 'banner bad' }, 'This file cannot be read: no column for the ' + P.missing.join(' and the ') + '.') : null,
+      P && !P.missing.length && !list.length ? h('p', { class: 'banner bad' }, 'No reservations found in this file.') : null,
+      list.length ? h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(list.length)), 'reservations'), h('span', null, h('b', { class: 'mono' }, String(keys.size)), 'guests'),
+        h('span', null, h('b', { class: 'mono' }, String(list.filter((r) => r.d === today && r.s !== 'cx').length)), 'tonight')) : null,
+      list.length ? h('p', { class: 'muted' }, 'From ' + nice(dates[0]) + ' to ' + nice(dates[dates.length - 1])) : null,
+      list.length && !S.busy ? h('button', { type: 'button', class: 'btn primary wide', onclick: go }, 'Bring them in') : null), { wide: true });
+  };
+
+  /* ---------- the demo: made-up guests ---------- */
+  let dDay = null, dPack = null;
+  function demoPack() {
+    if (dPack) return dPack;
+    const mk = (name, visits, extra) => Object.assign({ n: name, e: name.toLowerCase().replace(/[^a-z]+/g, '.') + '@example.com', ph: '+359 88 000 00' + String(10 + visits.length), tg: '', v: visits }, extra || {});
+    const v = (r, off, t, p, tb, more) => Object.assign({ r: 'demo' + r, d: K.day(off), t: t, p: p, tb: tb, s: 'ok' }, more || {});
+    const gs = [
+      mk('Elena Dimitrova', [v(1, 0, '19:30', 2, '4', { nt: 'Window table if possible' }), v(2, -21, '20:00', 2, '4'), v(3, -64, '19:30', 4, '7', { o: 'Birthday', nt: 'Brought their own cake' }), v(4, -130, '20:00', 2, '4'), v(5, -200, '19:00', 2, '3', { in: 'Likes the orange wines' })]),
+      mk('Georgi Petrov', [v(6, 0, '20:00', 8, '10', { o: 'Birthday', nt: 'Cake at 22:00, one guest is vegan' }), v(7, -90, '20:30', 2, '5')]),
+      mk('Anna Schmidt', [v(8, 0, '19:00', 2, '2', { nt: 'Gluten allergy' })]),
+      mk('Ivan Kolev', [v(9, 0, '20:30', 4, '6'), v(10, -12, '20:00', 2, '6'), v(11, -40, '21:00', 3, '8'), v(12, -75, '20:00', 2, '6', { s: 'ns' })]),
+      mk('Maria Todorova', [v(13, 0, '21:00', 2, '1')]),
+      mk('Peter Novak', [v(14, 3, '19:30', 6, '9', { in: 'Company dinner, one invoice' }), v(15, -300, '19:30', 2, '2')]),
+    ];
+    dPack = {}; packIds().forEach((id) => { dPack[id] = {}; });
+    gs.forEach((g) => { const id = gidOf(g.e); dPack[packOf(id)][id] = g; });
+    return dPack;
+  }
+  function demoDay() { return dDay && dDay.date === K.day(0) ? dDay : (dDay = dayDoc(K.day(0), demoPack())); }
+})();
