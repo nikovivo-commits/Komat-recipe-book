@@ -354,7 +354,7 @@
         h('b', null, K.prettyDate(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
         h('span', { class: 'muted' }, [v.d >= today && (v.s === 'ok' || v.s === 'bk') ? 'Coming up' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
         v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null,
-        v.b ? h('p', { class: 'gprof-bill' }, h('span', { class: 'label' }, 'Ordered'), ' ', v.b.it.map((i) => (i[1] > 1 ? i[1] + ' × ' : '') + i[0]).join(', '), v.b.tot ? h('b', null, ' · ' + K.price(v.b.tot)) : null) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
+        v.b ? h('p', { class: 'gprof-bill' }, h('span', { class: 'label' }, 'Ordered'), ' ', v.b.it.map((i) => (i[1] > 1 && Number.isInteger(i[1]) ? i[1] + ' × ' : '') + i[0]).join(', '), v.b.tot ? h('b', null, ' · ' + (v.d < '2026-01-01' ? String(v.b.tot).replace('.', ',') + ' лв' : K.price(v.b.tot))) : null) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
       h('button', { type: 'button', class: 'btn danger', onclick: () => { if (!S.sure) { S.sure = true; K.render(); return; } ui.sheet = null; K.forgetGuest(S.id).then(() => K.toast('The guest is deleted from the book.')); } }, S.sure ? 'Tap again to delete for good' : 'Delete this guest'),
       h('p', { class: 'hint' }, 'Deleting removes the guest and every visit from the book. Use it when a guest asks for their data to be removed.')), { wide: true });
   };
