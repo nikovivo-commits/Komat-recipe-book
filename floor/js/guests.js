@@ -239,6 +239,7 @@
         (e) => { S.busy = ''; if (e && e.message === 'too-big') K.toast('This file is too large for the book. Bring it in a year at a time.', { tone: 'bad' }); else K.writeFailed(e); K.render(); }); };
     const dates = list.map((r) => r.d).sort(), today = K.day(0), keys = new Set(list.map((r) => r.key));
     return K.sheet('Bring in reservations', h('div', { class: 'stack' },
+      S.sent ? h('p', { class: 'banner' }, 'Sent from the reservation tool. Check the numbers, then bring them in.') : null,
       h('p', null, 'Export the reservations from the reservation tool as a CSV file and pick the file here. Bring in the full history once, then a fresh export before service so tonight is up to date.'),
       h('p', { class: 'hint' }, 'The file needs a date and a guest name. It also reads: time, guests, table, area, status, email, phone, notes, occasion, tags. A reservation already in the book is updated, never doubled.'),
       S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,text/csv,text/plain', class: 'gimp-file', 'aria-label': 'The reservations file', onchange: pick }),
@@ -249,6 +250,36 @@
       list.length ? h('p', { class: 'muted' }, 'From ' + nice(dates[0]) + ' to ' + nice(dates[dates.length - 1])) : null,
       list.length && !S.busy ? h('button', { type: 'button', class: 'btn primary wide', onclick: go }, 'Bring them in') : null), { wide: true });
   };
+
+  /* ---------- one button in the reservation tool ----------
+     A bookmark the manager presses in their own, signed-in reservation tool tab opens this book and hands it the
+     reservations on that screen (a message from that tab, nothing kept in between). The book shows what it got
+     and the manager confirms. Only a message from the reservation tool is listened to, and only a floor manager's
+     book takes it. */
+  const FROM = /^https:\/\/([a-z0-9-]+\.)*reservation\.tools$/;
+  K.rowsToCsv = function (rows) {
+    const keys = []; rows.forEach((r) => Object.keys(r || {}).forEach((k) => { if (!keys.includes(k)) keys.push(k); }));
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    return [keys.map(q).join(',')].concat(rows.map((r) => keys.map((k) => q(r[k])).join(','))).join('\n');
+  };
+  K.takeReservations = function (d) {
+    const text = typeof d.csv === 'string' ? d.csv : Array.isArray(d.rows) ? K.rowsToCsv(d.rows.slice(0, 50000)) : '';
+    if (!text || text.length > 20000000) return -1;
+    const P = K.parseReservations(text);
+    ui.view = 'guests'; ui.id = null; ui.guestAll = false;
+    ui.sheet = { type: 'guestimport', parsed: P, file: 'Reservation.Tools', sent: true };
+    K.render();
+    return P.list.length;
+  };
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.type !== 'komat-reservations' || !(FROM.test(e.origin) || (K.guestTestOrigin && e.origin === K.guestTestOrigin))) return;
+    /* not signed in yet, or still loading: say nothing, the tab asks again in a second */
+    if (!K.me || (K.mode !== 'firebase' && !K.demo) || !K.canEdit()) return;
+    if (ui.sheet && ui.sheet.type === 'guestimport' && ui.sheet.sent) { try { e.source.postMessage({ type: 'komat-received', n: (ui.sheet.parsed.list || []).length }, e.origin); } catch (x) { /* the tab is gone */ } return; }
+    const n = K.takeReservations(d);
+    try { e.source.postMessage({ type: 'komat-received', n: n }, e.origin); } catch (x) { /* the tab is gone */ }
+  });
 
   /* ---------- the demo: made-up guests ---------- */
   let dDay = null, dPack = null;
