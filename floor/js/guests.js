@@ -103,10 +103,14 @@
     say = say || (() => {});
     return K.loadGuests(true).then((pack) => {
       const dirty = {};
+      /* the same person books once with an email and once with only a phone: either one finds them */
+      const tel = (x) => { const d = String(x || '').replace(/\D/g, '').slice(-9); return d.length >= 7 ? d : ''; }, byMail = {}, byTel = {};
+      Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => { const g = pack[p][id]; if (g.e) byMail[g.e] = id; if (tel(g.ph)) byTel[tel(g.ph)] = id; }));
       list.forEach((r) => {
-        const gid = gidOf(r.key), pid = packOf(gid), g = pack[pid][gid] || (pack[pid][gid] = { n: r.name, e: '', ph: '', tg: '', v: [] });
+        const gid = (r.email && byMail[r.email]) || (tel(r.phone) && byTel[tel(r.phone)]) || gidOf(r.key), pid = packOf(gid), g = pack[pid][gid] || (pack[pid][gid] = { n: r.name, e: '', ph: '', tg: '', v: [] });
         if (r.name && (!g.n || r.d >= (g.nd || ''))) { g.n = r.name; g.nd = r.d; }
         if (r.email) g.e = r.email; if (r.phone) g.ph = r.phone; if (r.tg) g.tg = r.tg;
+        if (r.email) byMail[r.email] = gid; if (tel(r.phone)) byTel[tel(r.phone)] = gid;
         const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, nt: r.nt, in: r.in, o: r.o };
         Object.keys(v).forEach((k) => { if (v[k] === '' || v[k] === 0) delete v[k]; }); v.r = r.rid; v.d = r.d; v.s = r.s;
         const i = g.v.findIndex((x) => x.r === r.rid);
