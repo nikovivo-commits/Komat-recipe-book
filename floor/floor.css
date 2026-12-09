@@ -1069,3 +1069,17 @@ body.scrolled .top { border-bottom-color: var(--line); }
    sat on the page title. The page now starts below the safe area, so the header and what follows it line up. */
 body { padding-top: env(safe-area-inset-top, 0px); }
 .login-hero .hero-in { padding-block-start: 28px; }
+
+/* ---------- events: the kitchen's calendar, in the floor's colours ---------- */
+.events .cal-day { background: var(--surface); color: var(--ink); }
+.events .cal-day.sel { background: var(--apron); color: #fff; }
+.events .cal-day.sel .cal-ev { background: #fff; color: var(--apron); }
+.events .cal-ev { color: #fff; }
+.events .tnhero { background: var(--apron); color: #fff; }
+.events .tnh-kick, .events .tnh-meta, .events .tnh-line b { color: rgba(255, 255, 255, .85); }
+.events .evt-when-box { background: var(--surface-2, var(--line)); color: var(--ink); }
+.events .evt-mon { color: var(--soft); }
+.events .past summary { list-style-position: inside; }
+.ev-from { margin: 18px 0 0; text-align: center; }
+.to-event { border-color: var(--apron); }
+.to-event > .ico:first-child { color: var(--apron); }
