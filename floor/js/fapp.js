@@ -29,12 +29,13 @@
     kitchen: '<path d="M7 14.5V20h10v-5.5"/><path d="M7 14.5a4 4 0 0 1-1.6-7.6A4.5 4.5 0 0 1 12 4a4.5 4.5 0 0 1 6.6 2.9A4 4 0 0 1 17 14.5z"/><path d="M7 17h10"/>',
   });
 
-  /* five tabs; the quiz and the schedule share the last one */
+  /* five tabs; the quiz and the events share the last one */
   const TABS = [['tonight', 'Tonight', 'moon'], ['food', 'Food', 'plate'], ['wine', 'Drinks', 'glass'], ['stock', 'Stock', 'bottle'], ['team', 'Team', 'team']];
-  const TAB_OF = { dish: 'food', winepage: 'wine', count: 'stock', open: 'stock', manage: 'stock', order: 'stock', hypelist: 'stock', quiz: 'team', schedule: 'team' };
+  const TAB_OF = { guests: 'tonight', events: 'team', dish: 'food', winepage: 'wine', count: 'stock', open: 'stock', manage: 'stock', order: 'stock', hypelist: 'stock', quiz: 'team', schedule: 'team' };
   /* pages with an address of their own (the dish and drink pages carry an id and are handled apart) */
-  const VIEWS = ['tonight', 'food', 'wine', 'stock', 'quiz', 'schedule', 'count', 'open', 'manage', 'order', 'hypelist'];
-  const teamView = () => (ui.team = ui.team || K.store.get('fohTeam', 'schedule'));
+  const VIEWS = ['tonight', 'guests', 'food', 'wine', 'stock', 'quiz', 'events', 'schedule', 'count', 'open', 'manage', 'order', 'hypelist'];
+  /* (the schedule gave its place to the events: a phone that remembers it opens the events) */
+  const teamView = () => { ui.team = ui.team || K.store.get('fohTeam', 'events'); if (ui.team !== 'quiz') ui.team = 'events'; return ui.team; };
 
   /* ---------- navigation ---------- */
   function hashFor() {
@@ -159,11 +160,12 @@
     /* a round lives only on the quiz page: leaving it any way ends the round (and puts away a finished round's
        score), so the quiz never opens later on an old question that is already answered or out of time */
     if (ui.view !== 'quiz' && ui.quiz && K.quitQuiz) K.quitQuiz();
+    if (ui.view === 'schedule') ui.view = 'events';
     const out = (K.V[ui.view] || K.V.tonight)();
-    /* the quiz and the schedule live under one tab: a switch under the page's title goes from one to the other */
-    if ((ui.view === 'quiz' || ui.view === 'schedule') && out.tabs !== false && !out.top && out.body && out.body.children) {
+    /* the quiz and the events live under one tab: a switch under the page's title goes from one to the other */
+    if ((ui.view === 'quiz' || ui.view === 'events') && out.tabs !== false && !out.top && out.body && out.body.children) {
       ui.team = ui.view; K.store.set('fohTeam', ui.view);
-      const sw = h('div', { class: 'wrap team-switch' }, K.seg([['schedule', 'Schedule'], ['quiz', 'Quiz']], ui.view, (v) => { if (v !== ui.view) K.go(v); }, { class: 'seg', 'aria-label': 'Team' }));
+      const sw = h('div', { class: 'wrap team-switch' }, K.seg([['events', 'Events'], ['quiz', 'Quiz']], ui.view, (v) => { if (v !== ui.view) K.go(v); }, { class: 'seg', 'aria-label': 'Team' }));
       out.body.insertBefore(sw, out.body.children[1] || null);
     }
     return out;
@@ -275,12 +277,6 @@
     const wines = ids.filter((id) => !K.DRINK_KINDS.includes(docs['wines/' + id].colour));
     if (wines[0]) docs['cellarmoves/demo-open-1'] = { w: wines[0], n: 0, at: now - 4 * day, by: 'demo', name: 'Demo', why: 'open' };
     if (wines[5]) docs['cellarmoves/demo-open-2'] = { w: wines[5], n: 0, at: now - day, by: 'demo', name: 'Demo', why: 'open' };
-    /* two made-up events, so the Tonight page shows what a booking from the back office looks like here */
-    docs['events/demo-1'] = { title: 'Birthday dinner', date: K.day(2), time: '19:30', kind: 'Private dinner', guests: '14', status: 'confirmed', contact: 'Demo Guest', phone: '+359 88 000 0000',
-      area: 'The long table by the window', floorNotes: 'A cake comes from outside: bring it out after the main course, with candles. Two children.', drinks: 'A welcome glass of sparkling, then wine by the bottle from the list.',
-      menu: '', notes: '', dishes: [{ name: 'Tasting menu', link: '', qty: '14' }], tasks: [], created: now, source: 'office' };
-    docs['events/demo-2'] = { title: 'Company lunch', date: K.day(9), time: '12:30', kind: 'Group', guests: '24', status: 'pending', contact: 'Demo Company', phone: '',
-      area: 'The whole back room', floorNotes: 'One bill, paid by bank transfer.', drinks: '', menu: '', notes: '', dishes: [], tasks: [], created: now, source: 'office' };
   }
 
   /* once the book is all there, whoever runs it gets the newer house menu brought in (see K.houseSync) */
@@ -313,7 +309,7 @@
     K.demo = !!window.KOMAT_DEMO;
     /* the demo is built from the house menu and drinks list that come with the app, plus made-up stock */
     const house = K.demo ? await fetch('floor/data/house.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-    K.db = new K.LocalDB(house ? (docs) => demoSeed(docs, house) : seed, K.demo ? 'komat.floor.demo.v16' : 'komat.floor.db.v1');
+    K.db = new K.LocalDB(house ? (docs) => demoSeed(docs, house) : seed, K.demo ? 'komat.floor.demo.v15' : 'komat.floor.db.v1');
     await K.LocalAssets.init();
     K.assets = K.LocalAssets;
     K.me = { id: '', admin: true, canWrite: true, name: K.demo ? 'Demo' : K.store.get('fohName', '') };

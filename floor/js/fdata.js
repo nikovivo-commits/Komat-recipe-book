@@ -13,8 +13,8 @@
   K.CODE_DOC = 'private/floorjoin';
 
   const D = (K.D = {
-    loaded: false, recipesSrc: [], recipes: [], wines: [], winesLoaded: false, notes: {}, gloss: {}, cellar: {}, moves: [], events: [],
-    quizq: [], scores: [], weeks: {}, staff: { people: [] }, codes: null,
+    loaded: false, recipesSrc: [], recipes: [], wines: [], winesLoaded: false, notes: {}, gloss: {}, cellar: {}, moves: [],
+    quizq: [], scores: [], events: [], weeks: {}, staff: { people: [] }, codes: null,
     branding: { logo: 'assets/brand/logo.png', heroes: [], pages: {} }, members: {}, names: {}, noWrite: false,
   });
   K.ui = {
@@ -611,11 +611,6 @@
   };
 
   /* ---------- live data ---------- */
-  /* events the floor has to know about: from today, the next two weeks, the cancelled ones left out */
-  K.floorEvents = function () {
-    const t = K.day(0), end = K.day(14);
-    return D.events.filter((e) => e.date >= t && e.date <= end && e.status !== 'cancelled').sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
-  };
   K.subscribe = function () {
     const db = K.db;
     const list = (coll, fn, q) => (q || db.collection(coll)).onSnapshot((s) => { fn(s.docs.map((x) => Object.assign(K.clone(x.data() || {}), { id: x.id }))); K.refresh(); }, (e) => { D.denied = D.denied || (e && e.code === 'invalid_argument'); K.refresh(); });
@@ -633,9 +628,9 @@
     list('cellar', (l) => { D.cellar = byId(l); });
     /* bottles in and out from the last three months (a count resets what came before) */
     list('cellarmoves', (l) => { D.moves = l; }, db.collection('cellarmoves').where('at', '>=', Date.now() - 92 * 86400000));
-    /* the house's events (the kitchen's calendar, booked in the back office): today's and what is coming */
-    list('events', (l) => { D.events = l; }, db.collection('events').where('date', '>=', K.day(-1)));
     list('quizq', (l) => { D.quizq = l; });
+    /* the kitchen book's events, for the floor to read (only the shared database has them) */
+    if (K.mode === 'firebase') db.collection('events').onSnapshot((s) => { D.events = s.docs.map((x) => Object.assign(K.clone(x.data() || {}), { id: x.id })); K.refresh(); }, () => { /* not readable: the page says there are none */ });
     list('quizscores', (l) => { D.scores = l; });
     list('fohweeks', (l) => { D.weeks = byId(l); });
     list('fohsettings', (l) => {

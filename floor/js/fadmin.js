@@ -45,7 +45,7 @@
     } },
       h('h2', { class: 'login-title' }, 'Join the floor'),
       h('p', { class: 'muted' }, signedIn ? 'Signed in as ' + u.email + ', but not part of the team yet. Join with the floor code.' : 'Your name and the floor code from the floor manager. You only do this once on this phone.'),
-      K.field('Your name', input('name', { autocomplete: 'given-name', maxlength: 40, placeholder: 'First name' }), 'As it is on the schedule, so your shifts find you.'),
+      K.field('Your name', input('name', { autocomplete: 'given-name', maxlength: 40, placeholder: 'First name' }), 'The name your colleagues know you by.'),
       K.field('Floor code', input('code', { autocomplete: 'off', autocapitalize: 'off', spellcheck: false, class: 'input big mono' })),
       msg(), submit('Join', 'Joining…'),
       h('div', { class: 'login-alt' },
@@ -78,7 +78,7 @@
     const top = h('section', { class: 'hero photo login-hero' }, K.photoLayer('assets/photos/theme/recipes.jpg'), K.rays('ph-rays'),
       h('div', { class: 'wrap hero-in' }, h('span', { class: 'login-mark' }, logo),
         h('h1', { class: 'hero-title' }, 'The floor ', h('em', null, 'book')),
-        h('p', { class: 'hero-sub' }, 'The food and wine bibles, the cellar, the quiz and the schedule, shared with the whole floor.')));
+        h('p', { class: 'hero-sub' }, 'The food and wine bibles, the cellar, the quiz and the events, shared with the whole floor.')));
     let card;
     if (a === 'chef' || a === 'nokitchen' && !K.Fire.auth.currentUser) card = chefForm();
     else if (a === 'removed') card = h('div', { class: 'login-card card' }, h('h2', { class: 'login-title' }, 'This phone was taken off the team'),
@@ -104,7 +104,7 @@
       K.store.set('fohName', v); K.me.name = v;
       ui.sheet = null; K.render();
       if (S.then) S.then();
-    } }, h('p', { class: 'muted' }, 'It goes on the quiz board and next to the bottles you sell. Write it as it is on the schedule.'), inp,
+    } }, h('p', { class: 'muted' }, 'It goes on the quiz board and next to the bottles you sell.'), inp,
       h('button', { class: 'btn primary wide', type: 'submit' }, 'Save')));
   };
 
@@ -122,7 +122,7 @@
       K.canEdit() ? link('glass', 'Add a wine', 'With a photo of its label', () => { ui.sheet = { type: 'wineedit', id: null }; K.render(); }) : null,
       K.canEdit() ? link('plate', 'Add to the food bible', 'A kitchen recipe, or a dish of the floor’s own', open('adddish')) : null,
       K.canEdit() ? link('trophy', 'Add a quiz question', null, open('qedit', { id: null })) : null,
-      K.canEdit() ? link('rota', 'The floor team', 'The people on the schedule', open('team')) : null,
+      K.canEdit() ? link('rota', 'The floor team', 'The names of the floor, for the quiz', open('team')) : null,
       K.canEdit() && !ex ? link('sparkle', 'Load the example wines', 'Six Bulgarian wines and notes, to see how it works', () => { ui.sheet = null; K.loadExamples(); K.render(); }) : null,
       K.canEdit() && ex ? link('trash', 'Remove the examples', 'The example wines, dish notes and questions', () => { ui.sheet = null; K.removeExamples(); K.render(); }) : null,
       !K.demo && K.canEdit() ? link('check', 'Bring over what I confirmed in the demo', K.demoAnswers().length ? K.demoAnswers().length + ' dishes: allergens, who can eat them, bread' : 'Allergens and food preferences set in the demo', open('fromdemo')) : null,

@@ -94,6 +94,16 @@ service cloud.firestore {
       allow read: if member() && coll in ['wines', 'dishnotes', 'glossary', 'quizq', 'fohweeks', 'fohsettings', 'cellar', 'cellarmoves', 'quizscores'];
       allow write: if floorAdmin() && coll in ['wines', 'dishnotes', 'glossary', 'quizq', 'fohweeks', 'fohsettings'];
     }
+    // guests: a floor manager brings in the reservations. Everyone on the floor reads a day's briefing (who is
+    // coming, how often they have been, the notes); the guest book itself, with emails and phones, is for
+    // floor managers and chefs only
+    match /guestdays/{id} {
+      allow read: if floorWriter();
+      allow write: if floorAdmin();
+    }
+    match /guestpack/{id} {
+      allow read, write: if floorAdmin();
+    }
     // a stock count of one wine: anyone on the floor counts; a count sets the bottles outright
     match /cellar/{id} {
       allow write: if floorWriter() && request.resource.data.n is number && request.resource.data.n >= 0 && request.resource.data.n <= 100000;
