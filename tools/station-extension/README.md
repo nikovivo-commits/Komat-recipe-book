@@ -25,6 +25,11 @@ have to be put right on the real pages before Refresh in the back office works:
    filled in, a request for the sales is answered with a plain reason and nothing is saved.
 3. **The days of that report.** `setDays(from, to)` in `hype.js` does nothing yet: the report is read as it stands.
 
+These can be worked out on any computer whose Chrome is signed in to Hype: load this folder there as an unpacked
+extension, open the back office, switch on "The restaurant computer" in its Settings for the time of the trial, and
+press Refresh in that same browser. Switch it off again afterwards. The restaurant's own computer only ever needs
+the finished folder.
+
 The stock page is the Products page (`#/back-office/products-section/products`), read screen by screen through
 its own "next page" button. Whether that works on the real page as it did on the stand-in has to be seen once.
 

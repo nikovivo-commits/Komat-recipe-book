@@ -204,6 +204,11 @@
   /* ---------- the restaurant computer's side ---------- */
   function finish(id, res, err, diag) {
     clearTimeout(giveUp); working = 0;
+    /* Two browsers may be set up as the restaurant computer (the one in the restaurant, and one where the reading
+       of Hype is being tried out). Where the other has already answered this request with numbers, a failure
+       here says nothing new and must not stand over that answer. */
+    const g = D.hypeSync || {};
+    if (!(res.n || res.stockN) && g.for === id && (g.n || g.stockN)) return Promise.resolve();
     return putSync({ done: Date.now(), for: id, n: res.n || 0, days: res.days || 0, stockN: res.stockN || 0, err: err || '', note: '',
       diag: (diag || []).slice(0, 24).map((x) => String(x).slice(0, 500)), station: Date.now() });
   }
@@ -222,7 +227,7 @@
       };
       /* the extension says hello every 20 seconds: give it that long before deciding it is not there */
       if (extSeen && extHype) ask();
-      else giveUp = setTimeout(() => { if (extSeen && extHype) ask(); else finish(g.ask, {}, extSeen ? 'The Komat station extension on the restaurant computer is an older one that cannot read Hype. Install the new one.' : 'The Komat station extension is not on in this browser.'); }, 24000);
+      else giveUp = setTimeout(() => { if (extSeen && extHype) ask(); else finish(g.ask, {}, extSeen ? 'The Komat station extension on the restaurant computer is an older one that cannot read Hype. Install the new one.' : 'The Komat station extension on the restaurant computer is not on, or is an older one that does not know the back office. Install the new one.'); }, 24000);
     }
   }
   async function fromStation(d) {
