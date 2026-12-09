@@ -1,7 +1,7 @@
 /* Offline support for the stand-alone site. The app itself comes from the network when it can,
    so updates arrive straight away, and from the cache when the kitchen Wi-Fi drops.
    Photos and fonts come from the cache first, so pages open fast. */
-const CACHE = 'komat-v180';
+const CACHE = 'komat-v182';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'data/translations.js', 'data/produce.js', 'data/art.js', 'data/recipes.js', 'data/settings.js', 'vendor/firebase.js', 'firebase-config.js',
@@ -16,7 +16,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && !k.startsWith('komat-floor-')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && !k.startsWith('komat-floor-') && !k.startsWith('komat-office-')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -49,12 +49,12 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  /* the installed kitchen app owns index.html only (the floor app lives underneath it), so a tap opens that page */
+  /* the installed kitchen app owns index.html only (the floor app and the back office live underneath it), so a tap opens that page */
   const u = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope);
   if (u.href.split('#')[0] === self.registration.scope) u.pathname += 'index.html';
   const url = u.href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    const c = cs.find((x) => x.url.startsWith(self.registration.scope) && !x.url.startsWith(self.registration.scope + 'floor/'));
+    const c = cs.find((x) => x.url.startsWith(self.registration.scope) && !x.url.startsWith(self.registration.scope + 'floor/') && !x.url.startsWith(self.registration.scope + 'office/'));
     if (c) return c.focus().then((w) => (w && w.navigate ? w.navigate(url) : w)).catch(() => self.clients.openWindow(url));
     return self.clients.openWindow(url);
   }));

@@ -142,7 +142,7 @@ The same site has a second app for the waiters at `floor/` (for example `https:/
 - **Demo**: `floor/?demo` opens the floor book with no sign-in, on the house menu and drinks list with made-up stock. It lives in that browser only and never touches the database.
 - **Look**: the floor book re-colours the shared styles at the end of `floor/floor.css` (dark indigo ground, violet buttons, the colours of Hype's back office), so the kitchen book keeps its own look.
 - **Quiz**: ten questions on wine and drinks, the food or both, ninety seconds each, quicker answers score more. Six of the ten are made from the bibles themselves (grapes, regions, the label photos, prices, pairings, how a wine smells and tastes, who makes it, the whiskies and spirits, translations, allergens, the unusual ingredients, the tasting menu); four are general knowledge from a large book of questions in `floor/data/quiz-en.json` and `quiz-bg.json` (the same questions in the same order in both languages: grapes, Bulgarian wine, regions, winemaking, tasting and service, spirits, the bar, cooking, ingredients, allergens and table service, food culture), plus the floor manager's own questions. A wrong answer is never half true: no region inside the right one, no blend that shares a grape with it, no temperature that touches it, no wine the dish's page would also suggest, no “jus” beside “mushroom jus”. Each phone remembers what it was asked lately, so a round brings questions not seen for a long while. A round left with Back, or by leaving the app for more than half a minute, is over. A round climbs from easy to hard, and gets harder with the badge of whoever plays (their best round this week); a question answered with a joker pays half. **Team vs the computer**: everybody around one phone, with the same four jokers, against a computer that goes up a level (1 to 5) each time the team beats it; team rounds stay off the board. Rarely (about one round in three, once at most) something happens between two questions: a glass breaks, a table tips well, happy hour. It comes with a question of hygiene or safety, not of the menu: answered right, a mishap costs nothing and the luck is yours. Whoever has the best round of a finished week wins a trophy, shown beside their name for good. A **leaderboard** for the week, the month and all time.
-- **Events**: the kitchen book's event calendar as the floor reads it (the same `events`): this week as a strip of days, today's event first with its guests and the run of the evening, a month calendar, and what is coming up with the date, the time, the guests, who booked, the food and the notes. Tonight says when there is an event today. Events are added and changed in the kitchen book. (The floor's own shift schedule gave its place to this page.)
+- **Events**: the kitchen book's event calendar as the floor reads it (the same `events`): this week as a strip of days, today's event first with its guests and the run of the evening, a month calendar, and what is coming up with the date, the time, the guests, who booked, the food and the notes, plus what the back office wrote for the floor: where they sit, how the evening runs, the drinks agreed and a phone number (never the money). Tonight says when there is an event today. A booking is taken in the back office; the kitchen adds the food in the kitchen book. (The floor's own shift schedule gave its place to this page.)
 
 **Who can do what.** Waiters join on their phone at `floor/` with their name and the **floor code** (not the kitchen code). They read everything, count and sell bottles and play the quiz. **Floor managers** (and the chefs) also write the bibles, the schedule and quiz questions, and manage the floor code and the waiters under Settings → People and floor code. The head chef makes someone floor manager there or in the kitchen book. In the kitchen book, waiters and floor managers can look at everything but change nothing. Cooks can use the floor book like waiters.
 
@@ -165,6 +165,41 @@ floor/sw.js             offline cache for the floor book
 ```
 
 Its collections are `wines`, `dishnotes` (the floor's notes per kitchen dish, or dishes of its own), `glossary`, `cellar` (the last count per wine), `cellarmoves` (each bottle in or out), `quizq`, `quizscores`, `fohweeks` and `fohsettings`; the floor code is `private/floorjoin`.
+
+## The back office (for managers)
+
+A third app at `office/` (for example `https://nikovivo-commits.github.io/Komat-recipe-book/office/`), for the owner and the managers: what the restaurant took, what it cost, what is on the shelf and what is booked. It shares the database, the styles and the stock pages with the other two books.
+
+- **Today**: the takings of a day against a usual day of that weekday, the bills, the average bill, the busiest hour, food against drinks, **what each waiter rang up**, the **biggest bills** (tap one to see every line on it), the dearest things sold, the hours of the day, how it was paid, and the lines taken back off bills (voids) with who rang them. Arrows step through the days.
+- **Sales**: a week, four weeks, a month, three months or a year, each against the stretch before it: takings by day, **which weekdays are best**, the hours of the day, **each waiter** (takings, bills, average bill, drinks share), the best sellers by money and by number, food against drinks and how guests paid. Every chart can be shown as a table.
+- **Stock**: wine, spirits, beer and soft drinks with what is left, what the shelf is worth at cost, and the **inventory**: a blind count on any phone (the floor book's count, with its number pad), which sets every number afresh. After a count the stock is the count minus what the till has sold since. The count can be saved **as a file for Hype** so its own numbers can be put right, and the page also has the order list by supplier, what the count found against what was expected, minimums and suppliers, cost prices and the matching with Hype's names.
+- **Costs**: **food cost and beverage cost** as a share of sales without VAT, against the house's targets, month by month. Food cost comes from the deliveries written down here (supplier, sum, food or drink); beverage cost between two counts is the opening stock plus what was bought minus the closing stock. Each drink also shows its own **pour cost** by the bottle and by the glass, with the ones priced too low marked.
+- **Events**: the calendar the kitchen book has, kept from the booking side: who booked, the phone, the guests, where they sit, notes for the floor, the drinks agreed, and the **money** (price per guest or a whole sum, the deposit and whether it is paid). The kitchen adds the food and the prep list to the same event in its own book; the floor reads it on its Events page. The money is kept apart (`evmoney`) and only managers can read it.
+
+**Where the numbers come from.** Hype (the till) has no feed and its terms forbid robots, so nothing here logs in to Hype. Sales come over as a file: in Hype's back office, the report *Detailed sales data* for a day, a week or a month, saved with the CSV (or XLS) button and opened under **Bring in sales from Hype**. The page finds the columns by their headings (Bulgarian or English; CSV in UTF-8 or Windows-1251, Excel `.xlsx`, or an XML spreadsheet), shows what it understood before anything is saved, lets a column be put right and remembers that for the next file. A bill rung up after midnight counts for the evening before (the day turns at 05:00, changed in Settings). Opening the same file twice counts nothing double. Stock on hand is still read from the `Bar_Stock` sheet, as in the floor book.
+
+**Who can open it.** The owner, the head chef, sous chefs, devs and floor managers, signed in with their email at `office/`; a sous chef or a manager who joined the kitchen book or the floor book with its code is let in on that phone. Cooks and waiters cannot read the sales, the costs or the money of an event: the database refuses them, not only the page. Roles are changed in the floor book or the kitchen book, as before.
+
+**To switch it on:** publish the updated [`firebase/firestore.rules`](firebase/firestore.rules) in the Firebase console (Firestore → Rules); until then the back office opens but nothing can be saved. `office/?demo` opens it with no sign-in on made-up numbers (four months of invented sales, waiters, suppliers and events) that live in that browser only.
+
+```
+office/index.html      the back office (its <base> is the site root, like the floor book)
+office/office.css      figures, charts and tables on top of css/app.css and floor/floor.css
+office/js/odata.js     money and days, the summary of a day, saving sales, costs, deliveries, counts, events
+office/js/oapp.js      boot, routing, header and tabs
+office/js/charts.js    stat tiles, columns, ranked bars, the split bar, the target meter, tables
+office/js/import.js    reading a Hype file (CSV, Excel), finding its columns, the check before saving
+office/js/today.js     a day
+office/js/sales.js     a stretch of days
+office/js/ostock.js    stock, the inventory, the count as a file for Hype
+office/js/costs.js     food and beverage cost, deliveries, pour costs, cost prices
+office/js/oevents.js   the events calendar and the booking form
+office/js/oadmin.js    sign-in, settings, the numbers behind the numbers
+office/js/demo.js      the made-up numbers of the demo
+office/sw.js           offline cache for the back office
+```
+
+Its collections are `hypesales/<calendar day>` (the lines of a day as they came from Hype), `hypedays/<business day>` (the summary the pages read), `bosettings/{main,articles,costs,import}`, `purchases`, `bocounts` (a finished count with its worth) and `evmoney/<event id>`. None of it is in the repo: the repo is public, so real sales, names and prices only ever live in the database.
 
 ## Copyright
 

@@ -434,9 +434,11 @@
     return K.db.doc('cellarmoves/' + id).set(doc).catch((e) => { D.moves = D.moves.filter((m) => m.id !== id); K.writeFailed(e); });
   };
 
+  /* how many litres a bottle holds: set by hand, or read off Hype's name ("0.7л", "1 l"). The end of the unit is
+     spelled out, because JavaScript's \b does not see Cyrillic letters and "0.7л" would never be found. */
   K.bottleL = function (w) {
     if (w.size) return w.size;
-    const m = String(w.hype || '').match(/(?:^|\s)(0[.,]\d{1,3}|1[.,]\d{1,2}|[1-3])\s?(?:л|l)\b/i);
+    const m = String(w.hype || '').match(/(?:^|\s)(0[.,]\d{1,3}|1[.,]\d{1,2}|[1-3])\s?(?:л|l)(?![а-яёa-z0-9])/i);
     if (m) return parseFloat(m[1].replace(',', '.'));
     return ['spirit', 'liqueur'].includes(w.colour) ? 0.7 : w.colour === 'beer' ? 0.33 : 0.75;
   };

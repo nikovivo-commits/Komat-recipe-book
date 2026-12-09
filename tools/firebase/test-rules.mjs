@@ -200,5 +200,47 @@ await expect('owner reads the kitchen code and the floor code', true, () => getD
 await expect('owner makes a waiter floor manager', true, () => updateDoc(boss.d('members/' + C2), { role: 'manager' }));
 await expect('owner ticks a list', true, () => setDoc(boss.d('checks/z'), { date: 'z' }));
 
+// the back office: sales, costs and event money, for the owner, the head chef, sous chefs, devs and floor managers only.
+// By now boss is the owner, manager a floor manager and chef calls themselves sous chef; the cook, the waiter and
+// the dev from above have left, so three new people join.
+const dev = person('dev'), D = (await signInAnonymously(dev.auth)).user.uid;
+await setDoc(dev.d('members/' + D), { name: 'Dev', role: 'cook', code: 'basil-42', at: 1 });
+await updateDoc(boss.d('members/' + D), { role: 'dev' });
+const cook3 = person('cook3'), C3 = (await signInAnonymously(cook3.auth)).user.uid;
+await setDoc(cook3.d('members/' + C3), { name: 'Kiro', role: 'cook', code: 'basil-42', at: 1 });
+const waiter2 = person('waiter2'), W2 = (await signInAnonymously(waiter2.auth)).user.uid;
+await setDoc(waiter2.d('members/' + W2), { name: 'Vera', role: 'waiter', code: 'syrah-88', at: 1 });
+await expect('owner saves a day of sales', true, () => setDoc(boss.d('hypedays/2026-10-26'), { day: '2026-10-26', total: 100, json: '{}' }));
+await expect('owner saves the lines of that day', true, () => setDoc(boss.d('hypesales/2026-10-26'), { day: '2026-10-26', n: 1, json: '[]' }));
+await expect('owner reads the sales', true, () => getDocs(collection(boss.db, 'hypedays')));
+await expect('floor manager reads the sales', true, () => getDoc(manager.d('hypedays/2026-10-26')));
+await expect('floor manager writes down a delivery', true, () => setDoc(manager.d('purchases/p1'), { date: '2026-10-26', supplier: 'Dairy', kind: 'food', amount: 120 }));
+await expect('floor manager sets a cost price', true, () => setDoc(manager.d('bosettings/costs'), { json: '{}' }));
+await expect('a dev keeps a finished count', true, () => setDoc(dev.d('bocounts/1'), { at: 1, done: 2, json: '[]' }));
+await expect('...and removes a delivery', true, () => deleteDoc(dev.d('purchases/p1')));
+await expect('floor manager adds an event', true, () => setDoc(manager.d('events/e2'), { title: 'Wedding', date: '2026-11-07', dishes: [], tasks: [] }));
+await expect('...and changes its front-of-house notes', true, () => updateDoc(manager.d('events/e2'), { floorNotes: 'Long table', drinks: 'Sparkling on arrival' }));
+await expect('...and writes what it costs', true, () => setDoc(manager.d('evmoney/e2'), { price: 60, deposit: 500, paid: false }));
+await expect('floor manager still cannot change a recipe', false, () => setDoc(manager.d('recipes/soup'), { name: 'Mine' }));
+await expect('waiter reads the event', true, () => getDoc(waiter2.d('events/e2')));
+await expect('cook reads the event', true, () => getDoc(cook3.d('events/e2')));
+await expect('waiter cannot read what the event costs', false, () => getDoc(waiter2.d('evmoney/e2')));
+await expect('waiter cannot change the event', false, () => updateDoc(waiter2.d('events/e2'), { title: 'Mine' }));
+await expect('waiter cannot read the sales', false, () => getDoc(waiter2.d('hypedays/2026-10-26')));
+await expect('waiter cannot list the sales', false, () => getDocs(collection(waiter2.db, 'hypedays')));
+await expect('waiter cannot read the lines of a day', false, () => getDoc(waiter2.d('hypesales/2026-10-26')));
+await expect('cook cannot read the sales', false, () => getDoc(cook3.d('hypedays/2026-10-26')));
+await expect('cook cannot read the deliveries', false, () => getDocs(collection(cook3.db, 'purchases')));
+await expect('cook cannot read what an event costs', false, () => getDoc(cook3.d('evmoney/e2')));
+await expect('cook cannot change the event', false, () => updateDoc(cook3.d('events/e2'), { title: 'Mine' }));
+await expect('a sous chef reads the sales', true, () => getDoc(chef.d('hypedays/2026-10-26')));
+await expect('...and the cost prices', true, () => getDoc(chef.d('bosettings/costs')));
+await expect('...and what an event costs', true, () => getDoc(chef.d('evmoney/e2')));
+await expect('...writes down a delivery', true, () => setDoc(chef.d('purchases/p2'), { date: '2026-10-27', supplier: 'Fish', kind: 'food', amount: 80 }));
+await expect('...and adds an event', true, () => setDoc(chef.d('events/e3'), { title: 'Brunch', date: '2026-11-08' }));
+await expect('cook cannot write sales', false, () => setDoc(cook3.d('hypedays/2026-10-27'), { day: '2026-10-27', total: 1 }));
+await expect('a viewer cannot read the sales', false, () => getDoc(watcher.d('hypedays/2026-10-26')));
+await expect('signed-out phone cannot read the sales', false, () => getDoc(nobody.d('hypedays/2026-10-26')));
+
 console.log(fails ? `\n${fails} FAILED` : '\nall rules checks passed');
 process.exit(fails ? 1 : 0);

@@ -1,0 +1,30 @@
+{
+  "name": "Komat Back Office",
+  "short_name": "Komat Office",
+  "description": "Sales from Hype, stock and inventory, food and beverage cost, and the events calendar.",
+  "id": "/Komat-recipe-book/office/",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1F1F2D",
+  "theme_color": "#1F1F2D",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

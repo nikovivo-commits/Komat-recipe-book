@@ -23,6 +23,9 @@
         } }, ui.confirmOut ? 'Tap again: you will need the code' : 'Sign out')));
       if (K.me.admin) rows.push(h('button', { class: 'set-link', type: 'button', onclick: () => K.openPeople() }, K.icon('chef'), h('span', null, h('b', null, 'People and kitchen code'), h('span', { class: 'muted' }, Object.keys(D.members).length + ' people can open the book')), K.icon('next')));
     }
+    /* the back office (office/) opens for the owner, the head chef and the floor managers */
+    if (K.mode === 'firebase' && ['manager', 'sous', 'admin', 'owner', 'dev'].includes(K.me.role)) rows.push(h('a', { class: 'set-link', href: 'office/' }, K.icon('board'),
+      h('span', null, h('b', null, 'The back office'), h('span', { class: 'muted' }, 'Sales, costs, stock and the events’ bookings, for the owner and the managers')), K.icon('next')));
     const push = K.pushRow && K.pushRow(); if (push) rows.push(push);
     if (K.me.admin) {
       rows.push(h('button', { class: 'set-link', type: 'button', onclick: () => { ui.sheet = { type: 'kitchen', k: K.clone(K.kitchen()) }; K.render(); } }, K.icon('chef'), h('span', null, h('b', null, 'Kitchen rules'), h('span', { class: 'muted' }, 'Order deadline, repeating tasks, products to check daily')), K.icon('next')));
