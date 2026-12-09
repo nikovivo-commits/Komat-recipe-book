@@ -140,6 +140,7 @@
         const past = came(g, v.d < today ? v.d : today).sort((a, b) => b.d.localeCompare(a.d));
         list.push({ gid: gid, rid: v.r, name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
           n: past.length, last: past.length ? past[0].d : '', first: past.length ? past[past.length - 1].d : '', ns: (g.v || []).filter((x) => x.s === 'ns').length,
+          fav: favOf(past),
           hist: past.filter((x) => x.nt || x.in || x.o).slice(0, 3).map((x) => ({ d: x.d, nt: [x.o, x.nt, x.in].filter(Boolean).join(' · ').slice(0, 200) })) });
       });
     }));
@@ -180,6 +181,77 @@
       return Promise.all([run(), run(), run(), run()]).then(() => ({ guests: allGuests().length, days: Object.keys(dates).length }));
     });
   };
+  /* ---------- what they ordered: the till's bills, matched to visits ----------
+     A bills file has one row per item sold: bill, date, time opened, table, item, quantity, total. A bill belongs
+     to a visit when the date and the table are the same and it was opened around the booked time. */
+  const BCOL = { bill: ['billid', 'bill', 'id', 'check', 'checkid', 'receipt', 'order', 'сметка', 'номер'], date: ['date', 'дата', 'day'], open: ['openedtime', 'opened', 'openedat', 'open', 'time', 'час', 'opentime'],
+    table: ['table', 'маса', 'tablename', 'tablenumber'], item: ['itemname', 'item', 'product', 'name', 'article', 'артикул', 'продукт', 'наименование'], qty: ['quantity', 'qty', 'количество', 'бр', 'count'],
+    total: ['billtotal', 'total', 'сума', 'общо', 'amount'] };
+  const num = (x) => { const n = parseFloat(String(x || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+  const mins = (t) => { const m = String(t || '').match(/^(\d{2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+  const tname = (x) => String(x || '').toLowerCase().replace(/^(маса|table|tbl|т|t)[\s.№#]*/, '').replace(/[^a-z0-9а-я]/g, '');
+  K.parseBills = function (text) {
+    const rows = K.parseCsv(text); if (rows.length < 2) return { bills: [], missing: ['date', 'table', 'item'] };
+    const hd = rows[0].map(norm), at = {};
+    Object.keys(BCOL).forEach((k) => { const i = hd.findIndex((x) => BCOL[k].includes(x)); if (i >= 0) at[k] = i; });
+    const missing = ['date', 'table', 'item'].filter((k) => at[k] == null && !(k === 'date' && at.open != null));
+    if (missing.length) return { bills: [], missing: missing };
+    const g = (r, k) => (at[k] == null ? '' : String(r[at[k]] || '').trim()), by = {};
+    rows.slice(1).forEach((r) => {
+      const d = dateOf(g(r, 'date')) || dateOf(g(r, 'open')), tb = g(r, 'table'), item = short(g(r, 'item')).slice(0, 60); if (!d || !tb || !item) return;
+      const t = timeOf(g(r, 'open')) || timeOf(g(r, 'date')), id = g(r, 'bill') || d + '.' + tb + '.' + t;
+      const b = by[d + '|' + id] || (by[d + '|' + id] = { d: d, t: t, tb: tb, tot: 0, sum: 0, items: {} });
+      const q = num(g(r, 'qty')) || 1; b.items[item] = (b.items[item] || 0) + q;
+      if (num(g(r, 'total'))) b.tot = num(g(r, 'total'));
+    });
+    return { bills: Object.keys(by).map((k) => by[k]), missing: [] };
+  };
+  const favOf = (visits) => { const n = {}; visits.forEach((v) => ((v.b && v.b.it) || []).forEach((i) => { n[i[0]] = (n[i[0]] || 0) + 1; }));
+    return Object.keys(n).filter((k) => n[k] >= 2 || visits.length === 1).sort((a, b) => n[b] - n[a]).slice(0, 3); };
+  K.importBills = function (bills, say) {
+    say = say || (() => {});
+    return K.loadGuests(true).then((pack) => {
+      const byDay = {}; bills.forEach((b) => { (byDay[b.d] = byDay[b.d] || []).push(b); b.m = mins(b.t); b.k = tname(b.tb); });
+      const dirty = {}; let hit = 0, tried = 0;
+      Object.keys(pack).forEach((pid) => Object.keys(pack[pid]).forEach((gid) => (pack[pid][gid].v || []).forEach((v) => {
+        if (!v.tb || v.s === 'cx' || v.s === 'ns' || !byDay[v.d]) return;
+        tried++;
+        const tabs = String(v.tb).split(/\s*[+,;/]\s*/).map(tname).filter(Boolean), at = mins(v.t);
+        const c = byDay[v.d].filter((b) => !b.used && tabs.includes(b.k)).map((b) => ({ b: b, gap: at == null || b.m == null ? 0 : b.m - at }))
+          .filter((x) => x.gap >= -45 && x.gap <= 120).sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap))[0];
+        if (!c) return;
+        c.b.used = true; hit++; dirty[pid] = true;
+        const it = Object.keys(c.b.items).slice(0, 25).map((k) => [k, Math.round(c.b.items[k] * 100) / 100]);
+        v.b = c.b.tot ? { tot: Math.round(c.b.tot * 100) / 100, it: it } : { it: it };
+      })));
+      const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
+      if (big) return Promise.reject(new Error('too-big'));
+      const jobs = Object.keys(dirty).map((pid) => () => K.db.doc('guestpack/' + pid).set({ g: pack[pid], updated: Date.now() }));
+      for (let i = -1; i <= 14; i++) { const d = K.day(i); jobs.push(() => K.db.doc('guestdays/' + d).set(dayDoc(d, pack))); }
+      let done = 0;
+      const run = () => { const j = jobs.shift(); if (!j) return Promise.resolve(); return j().then(() => { say(++done, done + jobs.length); return run(); }); };
+      return Promise.all([run(), run(), run(), run()]).then(() => ({ hit: hit, tried: tried }));
+    });
+  };
+  K.SHEETS.billimport = function (S) {
+    const P = S.parsed, bills = (P && P.bills) || [];
+    const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader();
+      if (/\.xlsx$/i.test(f.name)) { rd.onload = () => K.readXlsx(rd.result).then((rows) => { S.parsed = K.parseBills(K.gridToCsv(rows)); K.render(); }, () => K.toast('This Excel file could not be opened. Save it as .xlsx or .csv and try again.', { tone: 'bad' })); rd.readAsArrayBuffer(f); return; }
+      rd.onload = () => { S.parsed = K.parseBills(String(rd.result || '')); K.render(); }; rd.readAsText(f); };
+    const go = () => { S.busy = 'Matching the bills'; K.render();
+      K.importBills(bills, (a, b) => { S.busy = 'Saving ' + a + ' of ' + b; K.render(); }).then((r) => { ui.sheet = null; K.toast('Matched ' + r.hit + ' of ' + r.tried + ' visits that have a table.'); K.render(); },
+        (e) => { S.busy = ''; if (e && e.message === 'too-big') K.toast('This file is too large for the book. Bring it in a year at a time.', { tone: 'bad' }); else K.writeFailed(e); K.render(); }); };
+    const dates = bills.map((b) => b.d).sort();
+    return K.sheet('Bring in bills', h('div', { class: 'stack' },
+      h('p', null, 'Pick the bills file from the till: one row for each item sold, with the bill, the date, the time it was opened, the table, the item and the quantity.'),
+      h('p', { class: 'hint' }, 'A bill is given to a visit when the date and the table match and it was opened near the booked time. Bring the reservations in first, with their tables.'),
+      S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,.xlsx,text/csv,text/plain', class: 'gimp-file', 'aria-label': 'The bills file', onchange: pick }),
+      P && P.missing.length ? h('p', { class: 'banner bad' }, 'This file cannot be read: no column for the ' + P.missing.join(' and the ') + '.') : null,
+      P && !P.missing.length && !bills.length ? h('p', { class: 'banner bad' }, 'No bills found in this file.') : null,
+      bills.length ? h('p', { class: 'muted' }, bills.length + ' bills · ' + 'From ' + nice(dates[0]) + ' to ' + nice(dates[dates.length - 1])) : null,
+      bills.length && !S.busy ? h('button', { type: 'button', class: 'btn primary wide', onclick: go }, 'Match them to the visits') : null), { wide: true });
+  };
+
   K.forgetGuest = function (gid) {
     const pid = packOf(gid), g = D.guestPack && D.guestPack[pid] && D.guestPack[pid][gid]; if (!g) return Promise.resolve();
     const dates = (g.v || []).map((v) => v.d).filter((d) => d >= K.day(-1));
@@ -210,6 +282,7 @@
       tags.length ? h('span', { class: 'gst-tags' }, tags.map((t) => h('span', { class: 'gtag ' + t[1] }, t[0]))) : null,
       r.o || r.nt ? h('p', { class: 'gst-note' }, [r.o, r.nt].filter(Boolean).join(' · ')) : null,
       r.in ? h('p', { class: 'gst-note in' }, h('span', { class: 'label' }, 'House note'), ' ', r.in) : null,
+      r.fav && r.fav.length ? h('p', { class: 'gst-note fav' }, h('span', { class: 'label' }, 'Usually orders'), ' ', r.fav.join(', ')) : null,
       full !== false && r.hist && r.hist.length ? h('ul', { class: 'gst-hist' }, r.hist.map((x) => h('li', null, h('span', { class: 'muted' }, nice(x.d) + ': '), x.nt))) : null,
       full && K.canEdit() && r.gid ? h('button', { type: 'button', class: 'link-btn', onclick: () => { ui.sheet = { type: 'guest', id: r.gid }; K.render(); } }, 'Open the profile') : null);
   }
@@ -241,6 +314,7 @@
     body.append(w);
     if (edit) w.append(h('div', { class: 'btns' },
       h('button', { class: 'btn primary', type: 'button', onclick: () => { ui.sheet = { type: 'guestimport' }; K.render(); } }, K.icon('plus'), 'Bring in reservations'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { ui.sheet = { type: 'billimport' }; K.render(); } }, K.icon('list'), 'Bring in bills'),
       h('button', { class: 'btn', type: 'button', onclick: () => { ui.guestAll = !ui.guestAll; if (ui.guestAll) K.loadGuests().then(() => K.render(), K.writeFailed); K.render(); } }, K.icon('search'), ui.guestAll ? 'Tonight' : 'All guests')));
     if (edit && K.mode === 'firebase') w.append(h('div', { class: 'gst-sync' }, D.guestSync && D.guestSync.station ? refreshBtn('btn') : null, h('span', { class: 'muted' }, syncLine())), stationBox());
     if (edit && ui.guestAll) { w.append(allList()); return { body: body }; }
@@ -279,7 +353,8 @@
       h('ul', { class: 'gprof-visits' }, vs.map((v) => h('li', { class: v.s === 'cx' || v.s === 'ns' ? 'off' : v.d >= today ? 'next' : '' },
         h('b', null, K.prettyDate(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
         h('span', { class: 'muted' }, [v.d >= today && (v.s === 'ok' || v.s === 'bk') ? 'Coming up' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
-        v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
+        v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null,
+        v.b ? h('p', { class: 'gprof-bill' }, h('span', { class: 'label' }, 'Ordered'), ' ', v.b.it.map((i) => (i[1] > 1 ? i[1] + ' × ' : '') + i[0]).join(', '), v.b.tot ? h('b', null, ' · ' + K.price(v.b.tot)) : null) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
       h('button', { type: 'button', class: 'btn danger', onclick: () => { if (!S.sure) { S.sure = true; K.render(); return; } ui.sheet = null; K.forgetGuest(S.id).then(() => K.toast('The guest is deleted from the book.')); } }, S.sure ? 'Tap again to delete for good' : 'Delete this guest'),
       h('p', { class: 'hint' }, 'Deleting removes the guest and every visit from the book. Use it when a guest asks for their data to be removed.')), { wide: true });
   };
