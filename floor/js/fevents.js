@@ -1,7 +1,8 @@
-/* Events: the kitchen book's event calendar, as the floor sees it. The same events (the kitchen's `events`
-   collection, read as they change): this week at a glance, tonight's event first, a month calendar, and what is
-   coming up with the date, the time, how many guests, who booked, the food and the notes. The floor reads here;
-   events are added and changed in the kitchen book. */
+/* Events: the house's event calendar, as the floor sees it. The same events (the `events` collection, read as
+   they change): this week at a glance, tonight's event first, a month calendar, and what is coming up with the
+   date, the time, how many guests, who booked, the food and the notes. The floor reads here. A booking is taken
+   in the back office, which also writes what the floor has to know (where they sit, how the evening runs, the
+   drinks agreed); the kitchen book adds the food. The money of an event is never shown here. */
 (function () {
   'use strict';
   const K = window.K, h = K.h, D = K.D, ui = K.ui;
@@ -9,7 +10,8 @@
   let demo = null;
   const sample = () => demo || (demo = [
     { id: 'demo-e1', date: K.day(0), time: '19:00 welcome drink · 19:30 dinner · 22:00 cake', title: 'Birthday dinner', kind: 'Private dinner', guests: '18', contact: 'Maria P.', status: 'confirmed',
-      dishes: [{ name: 'Tasting menu', qty: '16' }, { name: 'Vegan tasting menu', qty: '2' }], menu: 'Wine pairing for 12. Their own cake: plates and candles at 22:00.', notes: 'One guest with a nut allergy, seat 4.' },
+      dishes: [{ name: 'Tasting menu', qty: '16' }, { name: 'Vegan tasting menu', qty: '2' }], menu: 'Wine pairing for 12. Their own cake: plates and candles at 22:00.', notes: 'One guest with a nut allergy, seat 4.',
+      phone: '+359 88 000 0000', area: 'The long table by the window', floorNotes: 'One bill, paid by the host. Two children: high chairs.', drinks: 'A glass of sparkling on arrival, then the wine pairing.' },
     { id: 'demo-e2', date: K.day(3), time: '09:00–11:00', title: 'Company breakfast', kind: 'Breakfast event', guests: '40', contact: 'Office of Ivanov & Co', status: 'confirmed',
       dishes: [{ name: 'Shakshuka', qty: '40' }, { name: 'Banitsa', qty: '40' }], menu: 'Coffee and juice on the tables from 08:45.', notes: '' },
     { id: 'demo-e3', date: K.day(9), time: '20:00', title: 'Wine club evening', kind: 'Group', guests: '24', contact: '', status: 'pending', dishes: [], menu: 'Five Bulgarian wines, each with a small plate.', notes: '' },
@@ -37,6 +39,12 @@
           e.status === 'cancelled' || e.status === 'pending' ? h('span', { class: 'evt-badges' },
             e.status === 'cancelled' ? h('span', { class: 'ebadge bad' }, 'Cancelled') : null,
             e.status === 'pending' ? h('span', { class: 'ebadge warn' }, 'Awaiting confirmation') : null) : null)));
+    /* what the back office wrote for the floor: where they sit, how it runs, the drinks agreed, a number to call */
+    if (e.area) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Where'), h('p', { class: 'prose' }, e.area)));
+    if (e.floorNotes) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'For the floor'), h('p', { class: 'prose' }, e.floorNotes)));
+    if (e.drinks) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Drinks agreed'), h('p', { class: 'prose' }, e.drinks)));
+    if (e.phone) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Booked by'),
+      h('p', { class: 'prose' }, e.contact ? e.contact + ' · ' : '', h('a', { class: 'linkish', href: 'tel:' + String(e.phone).replace(/[^\d+]/g, '') }, e.phone))));
     if (dishes.length) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Food'),
       h('ul', { class: 'evt-dishes' }, dishes.map((x) => h('li', null, h('span', null, x.name), x.qty ? h('span', { class: 'muted' }, ' · ', x.qty + ' portions') : null)))));
     if (e.menu) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Menu notes'), h('p', { class: 'prose' }, e.menu)));
@@ -117,7 +125,7 @@
       const past = all().filter((e) => e.date < K.day(0) && e.date >= K.day(-30)).sort((a, b) => b.date.localeCompare(a.date));
       if (past.length) list.append(h('details', { class: 'past' }, h('summary', null, 'Last 30 days', ' · ' + past.length), past.map(eventCard)));
     }
-    w.append(h('p', { class: 'hint ev-from' }, 'Events are added and changed in the kitchen book.'));
+    w.append(h('p', { class: 'hint ev-from' }, 'Events are booked in the back office; the kitchen adds the food in the kitchen book.'));
     return { body: body };
   };
 })();

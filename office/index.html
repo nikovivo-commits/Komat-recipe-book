@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Project Kitchen Flow: the back office. © 2026 the author of Project Kitchen Flow. All rights reserved. See LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- everything below is addressed from the site's root, so the back office shares the other two books' files -->
+<base href="../">
+<meta name="theme-color" content="#1F1F2D">
+<meta name="robots" content="noindex">
+<meta name="description" content="Komat's back office: sales from Hype, stock and inventory, food and beverage cost, and the events calendar.">
+<title>Komat Back Office</title>
+<link rel="manifest" href="office/manifest.webmanifest">
+<link rel="icon" type="image/png" href="office/icons/favicon.png">
+<link rel="apple-touch-icon" href="office/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Komat Office">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="floor/floor.css">
+<link rel="stylesheet" href="office/office.css">
+</head>
+<body class="floor office">
+<div id="app"></div>
+<!-- the shared database (stand-alone site only) -->
+<script src="vendor/firebase.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+/* office/?demo opens a copy with made-up numbers that lives in this browser only: no sign-in, and nothing reaches the restaurant's book */
+if (/[?&]demo(=|&|$)/.test(location.search)) { window.KOMAT_FIREBASE = null; window.KOMAT_DEMO = true; }
+</script>
+<script src="js/core.js"></script>
+<!-- the drinks and the bottle counts are the floor book's own: the back office reads and counts them with the same code -->
+<script src="floor/js/fdata.js"></script>
+<script src="office/js/odata.js"></script>
+<script src="js/store.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/gestures.js"></script>
+<script src="js/motion.js"></script>
+<script src="office/js/oapp.js"></script>
+<script src="floor/js/stock.js"></script>
+<script src="floor/js/count.js"></script>
+<script src="floor/js/hype.js"></script>
+<script src="office/js/charts.js"></script>
+<script src="office/js/import.js"></script>
+<script src="office/js/today.js"></script>
+<script src="office/js/sales.js"></script>
+<script src="office/js/ostock.js"></script>
+<script src="office/js/costs.js"></script>
+<script src="office/js/oevents.js"></script>
+<script src="office/js/oadmin.js"></script>
+<script src="office/js/demo.js"></script>
+<script>
+/* works offline once opened; a new version takes over on the next return to the app */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  var hadSW = !!navigator.serviceWorker.controller, openedAt = Date.now();
+  navigator.serviceWorker.register('office/sw.js', { scope: 'office/', updateViaCache: 'none' }).then(function (r) {
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') r.update().catch(function () {}); });
+  }).catch(function () {});
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadSW) { hadSW = true; return; }
+    /* a page opened a moment ago is the new version already; an older one reloads, but never over an open sheet, a count or typing */
+    if (Date.now() - openedAt < 60000) return;
+    var go = function () { if (window.K && K.inTheMiddle && K.inTheMiddle()) { setTimeout(go, 3000); return; } location.reload(); };
+    go();
+  });
+}
+</script>
+</body>
+</html>
