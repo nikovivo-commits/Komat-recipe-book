@@ -109,7 +109,7 @@
       const d = dateOf(g(r, 'date') || g(r, 'when')) || dateOf(g(r, 'time')); if (!d) return;
       const email = g(r, 'email').toLowerCase(), phone = g(r, 'phone'), digits = phone.replace(/\D/g, '').slice(-9);
       const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
-      const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 20);
+      const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 80);
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
         s: statusOf(g(r, 'status'), unknown), nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
@@ -130,7 +130,10 @@
   };
   const allGuests = () => { const out = []; Object.keys(D.guestPack || {}).forEach((p) => Object.keys(D.guestPack[p]).forEach((id) => out.push(Object.assign({ id: id }, D.guestPack[p][id])))); return out; };
   /* came: seated or finished, or booked with a bill on their table at their time */
-  const came = (g, before) => (g.v || []).filter((v) => (v.s === 'ok' || (v.s === 'bk' && v.b)) && v.d < before);
+  /* a booking name with no phone and no email that is one word, or that has piled up many bookings, is what staff
+     type for a guest they do not know: not one person, so never a returning guest */
+  const nobody = (g) => !g.e && !g.ph && (!/\S\s+\S/.test(g.n || '') || (g.v || []).length > 12);
+  const came = (g, before) => (nobody(g) ? [] : g.v || []).filter((v) => (v.s === 'ok' || (v.s === 'bk' && v.b)) && v.d < before);
   /* the briefing for one day, written out of the guest book so a waiter's phone reads one small page */
   function dayDoc(date, pack) {
     const today = K.day(0), list = [];
@@ -211,7 +214,7 @@
     });
     return { bills: Object.keys(by).map((k) => by[k]), missing: [] };
   };
-  const favOf = (visits) => { const n = {}; visits.forEach((v) => ((v.b && v.b.it) || []).forEach((i) => { n[i[0]] = (n[i[0]] || 0) + 1; }));
+  const favOf = (visits) => { const n = {}; visits.forEach((v) => ((v.b && v.b.it) || []).forEach((i) => { n[i.n] = (n[i.n] || 0) + 1; }));
     return Object.keys(n).filter((k) => n[k] >= 2 || visits.length === 1).sort((a, b) => n[b] - n[a]).slice(0, 3); };
   K.importBills = function (bills, say) {
     say = say || (() => {});
@@ -232,7 +235,7 @@
       pairs.sort((x, y) => x.gap - y.gap).forEach((x) => {
         if (x.b.used || x.v.b) return;
         x.b.used = true; hit++; dirty[x.pid] = true;
-        const it = Object.keys(x.b.items).slice(0, 25).map((k) => [k, Math.round(x.b.items[k] * 100) / 100]);
+        const it = Object.keys(x.b.items).slice(0, 25).map((k) => ({ n: k, q: Math.round(x.b.items[k] * 100) / 100 }));
         x.v.b = x.b.tot ? { tot: Math.round(x.b.tot * 100) / 100, it: it } : { it: it };
       });
       const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
@@ -251,13 +254,14 @@
       rd.onload = () => { S.parsed = K.parseBills(String(rd.result || '')); K.render(); }; rd.readAsText(f); };
     const go = () => { S.busy = 'Matching the bills'; K.render();
       K.importBills(bills, (a, b) => { S.busy = 'Saving ' + a + ' of ' + b; K.render(); }).then((r) => { ui.sheet = null; K.toast('Matched ' + r.hit + ' of ' + r.tried + ' visits that have a table.'); K.render(); },
-        (e) => { S.busy = ''; if (e && e.message === 'too-big') K.toast('This file is too large for the book. Bring it in a year at a time.', { tone: 'bad' }); else K.writeFailed(e); K.render(); }); };
+        (e) => { S.busy = ''; S.err = String((e && (e.message || e.code)) || ''); if (e && e.message === 'too-big') K.toast('This file is too large for the book. Bring it in a year at a time.', { tone: 'bad' }); else K.writeFailed(e); K.render(); }); };
     const dates = bills.map((b) => b.d).sort();
     return K.sheet('Bring in bills', h('div', { class: 'stack' },
       h('p', null, 'Pick the bills file from the till: one row for each item sold, with the bill, the date, the time it was opened, the table, the item and the quantity.'),
       h('p', { class: 'hint' }, 'A bill is given to a visit when the date and the table match and it was opened near the booked time. Bring the reservations in first, with their tables.'),
       S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,.xlsx,text/csv,text/plain', class: 'gimp-file', 'aria-label': 'The bills file', onchange: pick }),
       P && P.missing.length ? h('p', { class: 'banner bad' }, 'This file cannot be read: no column for the ' + P.missing.join(' and the ') + '.') : null,
+      S.err ? h('p', { class: 'banner bad' }, S.err) : null,
       P && !P.missing.length && !bills.length ? h('p', { class: 'banner bad' }, 'No bills found in this file.') : null,
       bills.length ? h('p', { class: 'muted' }, bills.length + ' bills · ' + 'From ' + nice(dates[0]) + ' to ' + nice(dates[dates.length - 1])) : null,
       bills.length && !S.busy ? h('button', { type: 'button', class: 'btn primary wide', onclick: go }, 'Match them to the visits') : null), { wide: true });
@@ -365,7 +369,7 @@
         h('b', null, K.prettyDate(v.d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
         h('span', { class: 'muted' }, [v.d >= today && (v.s === 'ok' || v.s === 'bk') ? 'Coming up' : v.s === 'bk' && v.b ? '' : ST[v.s], v.t, v.p ? (v.p === 1 ? '1 guest' : v.p + ' guests') : '', v.tb ? 'table ' + v.tb : '', v.a].filter(Boolean).join(' · ')),
         v.o || v.nt ? h('p', null, [v.o, v.nt].filter(Boolean).join(' · ')) : null,
-        v.b ? h('p', { class: 'gprof-bill' }, h('span', { class: 'label' }, 'Ordered'), ' ', v.b.it.map((i) => (i[1] > 1 && Number.isInteger(i[1]) ? i[1] + ' × ' : '') + i[0]).join(', '), v.b.tot ? h('b', null, ' · ' + (v.d < '2026-01-01' ? String(v.b.tot).replace('.', ',') + ' лв' : K.price(v.b.tot))) : null) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
+        v.b ? h('p', { class: 'gprof-bill' }, h('span', { class: 'label' }, 'Ordered'), ' ', v.b.it.map((i) => (i.q > 1 && Number.isInteger(i.q) ? i.q + ' × ' : '') + i.n).join(', '), v.b.tot ? h('b', null, ' · ' + (v.d < '2026-01-01' ? String(v.b.tot).replace('.', ',') + ' лв' : K.price(v.b.tot))) : null) : null, v.in ? h('p', { class: 'in' }, h('span', { class: 'label' }, 'House note'), ' ', v.in) : null))),
       h('button', { type: 'button', class: 'btn danger', onclick: () => { if (!S.sure) { S.sure = true; K.render(); return; } ui.sheet = null; K.forgetGuest(S.id).then(() => K.toast('The guest is deleted from the book.')); } }, S.sure ? 'Tap again to delete for good' : 'Delete this guest'),
       h('p', { class: 'hint' }, 'Deleting removes the guest and every visit from the book. Use it when a guest asks for their data to be removed.')), { wide: true });
   };
