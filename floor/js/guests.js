@@ -26,17 +26,42 @@
     if (cur || row.length) { row.push(cur); rows.push(row); }
     return rows.filter((r) => r.some((x) => String(x).trim()));
   };
+  /* an Excel file (.xlsx) is a zip of XML: open it and read the first sheet as rows of text */
+  K.readXlsx = async function (buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), td = new TextDecoder();
+    let eo = u8.length - 22; while (eo >= 0 && dv.getUint32(eo, true) !== 0x06054b50) eo--;
+    if (eo < 0) throw new Error('not-xlsx');
+    const files = {}; let p = dv.getUint32(eo + 16, true);
+    for (let i = 0, n = dv.getUint16(eo + 10, true); i < n; i++) {
+      const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+      p += 46 + nl + el + cl;
+    }
+    const get = async (name) => { const f = files[name]; if (!f) return '';
+      const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = u8.subarray(start, start + f.size);
+      return f.method === 0 ? td.decode(raw) : new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+    const xml = (t) => new DOMParser().parseFromString(t, 'application/xml'), tags = (el, n) => Array.from(el.getElementsByTagName(n));
+    const shared = files['xl/sharedStrings.xml'] ? tags(xml(await get('xl/sharedStrings.xml')), 'si').map((si) => tags(si, 't').filter((t) => t.parentNode.nodeName !== 'rPh').map((t) => t.textContent).join('')) : [];
+    const sheet = Object.keys(files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+    if (!sheet) throw new Error('not-xlsx');
+    const col = (ref) => { const m = String(ref).match(/^[A-Z]+/); if (!m) return -1; let n = 0; for (const ch of m[0]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+    return tags(xml(await get(sheet)), 'row').map((r) => { const row = [];
+      tags(r, 'c').forEach((c) => { const i = col(c.getAttribute('r') || ''), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
+        let val = v ? v.textContent : is ? is.textContent : ''; if (c.getAttribute('t') === 's') val = shared[+val] || ''; row[i >= 0 ? i : row.length] = val; });
+      return Array.from(row, (x) => (x == null ? '' : x)); }).filter((r) => r.some((x) => String(x).trim()));
+  };
+  K.gridToCsv = (rows) => rows.map((r) => r.map((v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\n');
   const COLS = {
     rid: ['reservationid', 'id', 'bookingid', 'resid', 'reservation', 'number'],
-    name: ['guestname', 'name', 'guest', 'customer', 'fullname', 'client', 'customername'],
+    name: ['име', 'имена', 'гост', 'клиент', 'guestname', 'name', 'guest', 'customer', 'fullname', 'client', 'customername'],
     first: ['firstname', 'first'], last: ['lastname', 'last', 'surname', 'familyname'],
-    email: ['email', 'mail', 'emailaddress'], phone: ['phone', 'telephone', 'mobile', 'tel', 'phonenumber'],
-    date: ['date', 'reservationdate', 'day', 'bookingdate'], time: ['time', 'hour', 'reservationtime', 'starttime'],
+    email: ['имейл', 'емейл', 'поща', 'email', 'mail', 'emailaddress'], phone: ['телефон', 'тел', 'мобилен', 'phone', 'telephone', 'mobile', 'tel', 'phonenumber'],
+    date: ['дата', 'date', 'reservationdate', 'day', 'bookingdate'], time: ['час', 'време', 'time', 'hour', 'reservationtime', 'starttime'],
     when: ['datetime', 'start', 'startsat', 'startat', 'dateandtime', 'reservationat', 'reservedfor'],
-    party: ['partysize', 'guests', 'people', 'covers', 'pax', 'size', 'persons', 'numberofguests'],
-    table: ['table', 'tables', 'tablenumber', 'tablename'], area: ['area', 'room', 'section', 'zone'],
-    status: ['status', 'state'], note: ['guestnote', 'note', 'notes', 'comment', 'comments', 'request', 'specialrequest', 'specialrequests', 'message'],
-    internal: ['internalnote', 'staffnote', 'restaurantnote', 'internalnotes', 'privatenote'], tags: ['tags', 'tag', 'labels'], occasion: ['occasion', 'event'],
+    party: ['гости', 'брой', 'бройгости', 'души', 'хора', 'места', 'partysize', 'guests', 'people', 'covers', 'pax', 'size', 'persons', 'numberofguests'],
+    table: ['маса', 'маси', 'table', 'tables', 'tablenumber', 'tablename'], area: ['зона', 'зала', 'area', 'room', 'section', 'zone'],
+    status: ['статус', 'състояние', 'status', 'state'], note: ['бележка', 'бележки', 'коментар', 'коментари', 'забележка', 'забележки', 'guestnote', 'note', 'notes', 'comment', 'comments', 'request', 'specialrequest', 'specialrequests', 'message'],
+    internal: ['internalnote', 'staffnote', 'restaurantnote', 'internalnotes', 'privatenote'], tags: ['етикети', 'tags', 'tag', 'labels'], occasion: ['повод', 'occasion', 'event'],
   };
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9а-я]/g, '');
   const hash = (str) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
@@ -44,9 +69,17 @@
     return ((b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0')); };
   const stamp = (s) => { const m = String(s || '').trim().match(/^(\d{10}|\d{13})$/); return m ? new Date(m[1].length === 10 ? +m[1] * 1000 : +m[1]) : null; };
   const two = (n) => String(n).padStart(2, '0');
-  const dateOf = (s) => { s = String(s || '').trim(); const st = stamp(s); if (st) return st.getFullYear() + '-' + two(st.getMonth() + 1) + '-' + two(st.getDate()); let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  /* Excel keeps a date as a day number (46000.8125 is a day and, after the point, the time of day) */
+  const serial = (s) => { const m = String(s || '').trim().match(/^(\d{5})(\.\d+)?$/); return m && +m[1] > 30000 && +m[1] < 80000 ? { day: +m[1], frac: m[2] ? +m[2] : null } : null; };
+  const dateOf = (s) => { s = String(s || '').trim(); const st = stamp(s); if (st) return st.getFullYear() + '-' + two(st.getMonth() + 1) + '-' + two(st.getDate());
+    const xl = serial(s); if (xl) { const d = new Date(Date.UTC(1899, 11, 30) + xl.day * 86400000); return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()); }
+    let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
     m = s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
-  const timeOf = (s) => { const st = stamp(s); if (st) return two(st.getHours()) + ':' + two(st.getMinutes()); const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+  const timeOf = (s) => { const st = stamp(s); if (st) return two(st.getHours()) + ':' + two(st.getMinutes());
+    const xl = serial(s), fr = xl ? xl.frac : /^0?\.\d+$/.test(String(s || '').trim()) ? +s : null;
+    if (fr != null) { const mins = Math.round(fr * 1440) % 1440; return two(Math.floor(mins / 60)) + ':' + two(mins % 60); }
+    if (xl) return '';
+    const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
   const statusOf = (s) => (/no.?show|не се яви/i.test(s) ? 'ns' : /cancel|отказ|анулир|declin|reject/i.test(s) ? 'cx' : 'ok');
   const short = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, KEEP_NOTE);
   /* the file as reservations: { rid, key, name, email, phone, d, t, p, tb, a, s, nt, in, o, tg } */
@@ -243,6 +276,8 @@
   K.SHEETS.guestimport = function (S) {
     const P = S.parsed, list = (P && P.list) || [];
     const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader();
+      if (/\.xlsx$/i.test(f.name)) { rd.onload = () => K.readXlsx(rd.result).then((rows) => { S.parsed = K.parseReservations(K.gridToCsv(rows)); S.file = f.name; K.render(); },
+        () => { K.toast('This Excel file could not be opened. Save it as .xlsx or .csv and try again.', { tone: 'bad' }); }); rd.readAsArrayBuffer(f); return; }
       rd.onload = () => { S.parsed = K.parseReservations(String(rd.result || '')); S.file = f.name; K.render(); }; rd.readAsText(f); };
     const go = () => { S.busy = 'Reading the book'; K.render();
       K.importReservations(list, (a, b) => { S.busy = 'Saving ' + a + ' of ' + b; K.render(); }).then((r) => { ui.sheet = null; K.toast('Brought in: ' + list.length + ' reservations, ' + r.guests + ' guests in the book.'); K.render(); },
@@ -250,9 +285,9 @@
     const dates = list.map((r) => r.d).sort(), today = K.day(0), keys = new Set(list.map((r) => r.key));
     return K.sheet('Bring in reservations', h('div', { class: 'stack' },
       S.sent ? h('p', { class: 'banner' }, 'Sent from the reservation tool. Check the numbers, then bring them in.') : null,
-      h('p', null, 'Export the reservations from the reservation tool as a CSV file and pick the file here. Bring in the full history once, then a fresh export before service so tonight is up to date.'),
+      h('p', null, 'Export the reservations from the reservation tool as an Excel or CSV file and pick the file here. Bring in the full history once, then a fresh export before service so tonight is up to date.'),
       h('p', { class: 'hint' }, 'The file needs a date and a guest name. It also reads: time, guests, table, area, status, email, phone, notes, occasion, tags. A reservation already in the book is updated, never doubled.'),
-      S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,text/csv,text/plain', class: 'gimp-file', 'aria-label': 'The reservations file', onchange: pick }),
+      S.busy ? h('p', { class: 'gimp-busy' }, S.busy + '…') : h('input', { type: 'file', accept: '.csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', class: 'gimp-file', 'aria-label': 'The reservations file', onchange: pick }),
       P && P.missing.length ? h('p', { class: 'banner bad' }, 'This file cannot be read: no column for the ' + P.missing.join(' and the ') + '.') : null,
       P && !P.missing.length && !list.length ? h('p', { class: 'banner bad' }, 'No reservations found in this file.') : null,
       list.length ? h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(list.length)), 'reservations'), h('span', null, h('b', { class: 'mono' }, String(keys.size)), 'guests'),
