@@ -1083,3 +1083,39 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .ev-from { margin: 18px 0 0; text-align: center; }
 .to-event { border-color: var(--apron); }
 .to-event > .ico:first-child { color: var(--apron); }
+
+/* ---------- guests: tonight's briefing, the guest list, a profile ---------- */
+.to-guests > .to-h > .ico { color: var(--apron); }
+.gst-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; }
+.gst-nums span { display: grid; gap: 2px; padding: 10px 8px; border: 1px solid var(--line); border-radius: 12px; text-align: center; font-size: .78rem; color: var(--muted); }
+.gst-nums b { font-size: 1.35rem; line-height: 1; color: var(--ink); }
+.gst-list { display: grid; gap: 10px; }
+.gst { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.gst.back { border-left: 3px solid var(--apron); }
+.guests .gst { margin-bottom: 10px; }
+.gst-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.gst-name { font-size: 1.02rem; overflow-wrap: anywhere; }
+.gst-when { flex: none; font-weight: 700; }
+.gst-visit { font-size: .88rem; font-weight: 700; color: var(--muted); }
+.gst-visit.back { color: var(--apron-text); }
+.gst-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.gtag { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: .74rem; font-weight: 800; letter-spacing: .03em; }
+.gtag.reg { border-color: var(--apron); color: var(--apron-text); }
+.gtag.alg, .gtag.ns { border-color: var(--urgent); color: #FF9C9C; }
+.gtag.occ { border-color: var(--low); color: var(--low); }
+.gst-note { margin: 2px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
+.gst-note.in, .gprof-visits .in { color: var(--muted); }
+.gst-hist { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: .86rem; }
+.gst-age { margin: 0; }
+.gst-pick { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.gst-count { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); font-weight: 800; }
+.gprof-contact a { color: inherit; overflow-wrap: anywhere; }
+.gprof-visits { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.gprof-visits li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.gprof-visits li.off { opacity: .6; }
+.gprof-visits li.next { border-color: var(--apron); }
+.gprof-visits p { margin: 2px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
+.gimp-file { width: 100%; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; color: inherit; }
+.gimp-busy { font-weight: 700; }
+.to-guests .gst-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.to-guests .gst-nums span { padding: 10px 2px; font-size: .68rem; }

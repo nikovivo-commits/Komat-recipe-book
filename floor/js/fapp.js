@@ -31,9 +31,9 @@
 
   /* five tabs; the quiz and the events share the last one */
   const TABS = [['tonight', 'Tonight', 'moon'], ['food', 'Food', 'plate'], ['wine', 'Drinks', 'glass'], ['stock', 'Stock', 'bottle'], ['team', 'Team', 'team']];
-  const TAB_OF = { events: 'team', dish: 'food', winepage: 'wine', count: 'stock', open: 'stock', manage: 'stock', order: 'stock', hypelist: 'stock', quiz: 'team', schedule: 'team' };
+  const TAB_OF = { guests: 'tonight', events: 'team', dish: 'food', winepage: 'wine', count: 'stock', open: 'stock', manage: 'stock', order: 'stock', hypelist: 'stock', quiz: 'team', schedule: 'team' };
   /* pages with an address of their own (the dish and drink pages carry an id and are handled apart) */
-  const VIEWS = ['tonight', 'food', 'wine', 'stock', 'quiz', 'events', 'schedule', 'count', 'open', 'manage', 'order', 'hypelist'];
+  const VIEWS = ['tonight', 'guests', 'food', 'wine', 'stock', 'quiz', 'events', 'schedule', 'count', 'open', 'manage', 'order', 'hypelist'];
   /* (the schedule gave its place to the events: a phone that remembers it opens the events) */
   const teamView = () => { ui.team = ui.team || K.store.get('fohTeam', 'events'); if (ui.team !== 'quiz') ui.team = 'events'; return ui.team; };
 
