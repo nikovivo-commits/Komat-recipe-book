@@ -14,7 +14,7 @@
 
   const D = (K.D = {
     loaded: false, recipesSrc: [], recipes: [], wines: [], winesLoaded: false, notes: {}, gloss: {}, cellar: {}, moves: [],
-    quizq: [], scores: [], weeks: {}, staff: { people: [] }, codes: null,
+    quizq: [], scores: [], events: [], weeks: {}, staff: { people: [] }, codes: null,
     branding: { logo: 'assets/brand/logo.png', heroes: [], pages: {} }, members: {}, names: {}, noWrite: false,
   });
   K.ui = {
@@ -629,6 +629,8 @@
     /* bottles in and out from the last three months (a count resets what came before) */
     list('cellarmoves', (l) => { D.moves = l; }, db.collection('cellarmoves').where('at', '>=', Date.now() - 92 * 86400000));
     list('quizq', (l) => { D.quizq = l; });
+    /* the kitchen book's events, for the floor to read (only the shared database has them) */
+    if (K.mode === 'firebase') db.collection('events').onSnapshot((s) => { D.events = s.docs.map((x) => Object.assign(K.clone(x.data() || {}), { id: x.id })); K.refresh(); }, () => { /* not readable: the page says there are none */ });
     list('quizscores', (l) => { D.scores = l; });
     list('fohweeks', (l) => { D.weeks = byId(l); });
     list('fohsettings', (l) => {

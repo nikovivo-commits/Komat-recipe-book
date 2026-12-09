@@ -174,7 +174,7 @@
       el.value = '';
     };
     return K.sheet('The floor team', h('div', { class: 'stack' },
-      h('p', { class: 'hint' }, 'The people on the floor schedule. Write each name the way they joined the floor book, so their Mine view finds them.'),
+      h('p', { class: 'hint' }, 'The people on the floor. Write each name the way they joined the floor book.'),
       h('ul', { class: 'people' }, ppl.map((p) => h('li', { class: 'person' },
         h('span', { class: 'p-name' }, h('b', null, p.name)),
         K.select(K.ROLES_FOH, p.role || 'waiter', (v) => save(ppl.map((x) => (x.id === p.id ? Object.assign({}, x, { role: v }) : x))), { class: 'input small', 'aria-label': 'Role of ' + p.name }),

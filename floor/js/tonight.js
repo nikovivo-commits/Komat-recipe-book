@@ -24,6 +24,9 @@
       h('button', { type: 'button', class: 'to-act', onclick: () => { ui.sheet = { type: 'find', q: '' }; K.render(); const el = document.getElementById('findq'); if (el) el.focus(); } }, K.icon('search'), h('span', null, 'Find a dish or a drink'))));
     if (!D.winesLoaded) { w.append(K.loadingBox('Loading tonight')); return { body: body, solid: true }; }
 
+    /* an event today comes first: who, how many, when */
+    (K.eventsTonight ? K.eventsTonight() : []).forEach((e) => w.append(h('button', { type: 'button', class: 'to-card to-link to-event', onclick: () => { ui.calSel = e.date; ui.calMonth = e.date.slice(0, 7); K.go('events'); } }, K.icon('event'),
+      h('span', { class: 'to-txt' }, h('b', null, 'Event today: ', e.title || 'Event'), h('span', { class: 'muted' }, [e.guests ? (String(e.guests) === '1' ? '1 guest' : e.guests + ' guests') : '', e.time || ''].filter(Boolean).map((x, i) => [i ? ' · ' : '', x]))), K.icon('next'))));
     const take = K.takeOn();
     if (take) {
       const all = K.takeList(), done = all.filter((x) => K.countedIn(x, take)).length;
