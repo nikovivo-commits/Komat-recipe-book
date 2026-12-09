@@ -1127,3 +1127,4 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .gst-station p { margin: 8px 0 0; }
 .gst-station .btns { margin-top: 10px; }
 .gst-diag pre { margin: 8px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: .72rem/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gprof-bill, .gst-note.fav { color: var(--muted); font-size: .88rem; }
