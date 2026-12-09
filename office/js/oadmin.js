@@ -1,5 +1,5 @@
 /* Signing in, the screen for people the office is not for, and the settings.
-   Nobody joins the back office with a code. It opens for the owner, the head chef and the floor managers, with the
+   Nobody joins the back office with a code. It opens for the owner, the chefs and the floor managers, with the
    email account they already use in the other two books. */
 (function () {
   'use strict';
@@ -73,7 +73,7 @@
     const card = ui.officeForm ? emailForm('Sign in with a manager’s or the owner’s account.' + (guest ? ' This phone stops being signed in to the floor book as ' + (K.me.name || 'a waiter') + ': it can join again with the floor code.' : ''))
       : h('div', { class: 'login-card card' },
         h('h2', { class: 'login-title' }, 'The back office is for managers'),
-        h('p', { class: 'muted' }, (K.me.name ? K.me.name + ', you' : 'You') + ' are signed in as ' + K.Fire.roleName(K.me.role).toLowerCase() + '. Sales, costs and event money open for the owner, the head chef and the floor managers. If that should be you, ask the owner to change your role.'),
+        h('p', { class: 'muted' }, (K.me.name ? K.me.name + ', you' : 'You') + ' are signed in as ' + K.Fire.roleName(K.me.role).toLowerCase() + '. Sales, costs and event money open for the owner, the head chef, the sous chefs and the floor managers. If that should be you, ask the owner to change your role.'),
         guest ? h('button', { class: 'btn wide', type: 'button', onclick: () => { ui.officeForm = true; ui.authErr = ''; K.render(); } }, 'Sign in as a manager')
           : h('button', { class: 'btn wide', type: 'button', onclick: () => K.Fire.signOut() }, 'Sign in with another account'));
     return frame(card);
@@ -153,10 +153,10 @@
     const all = Object.keys(D.members || {}).map((id) => Object.assign({ id: id }, D.members[id]));
     const inn = all.filter((p) => K.OFFICE_ROLES.includes(p.role)).sort((a, b) => a.name.localeCompare(b.name));
     return K.sheet('Who can open the back office', h('div', { class: 'stack' },
-      h('p', { class: 'muted' }, 'The owner, the head chef and the floor managers. Everybody else on the team, sous chefs, cooks and waiters, sees a page that says it is for managers, and the database refuses them the numbers.'),
+      h('p', { class: 'muted' }, 'The owner, the head chef, the sous chefs and the floor managers. Everybody else on the team, cooks and waiters, sees a page that says it is for managers, and the database refuses them the numbers.'),
       inn.length ? h('ul', { class: 'people' }, inn.map((p) => h('li', { class: 'person' }, h('span', { class: 'p-name' }, h('b', null, p.name || 'No name'), p.id === K.me.id ? h('span', { class: 'muted' }, ' (you)') : null), h('span', { class: 'codechip' }, K.Fire.roleName(p.role)))))
         : h('p', { class: 'muted' }, 'Nobody else yet.'),
-      h('p', { class: 'hint' }, 'To let someone in, make them a floor manager: in the floor book, Settings, People and floor code. To take someone out, change their role there to waiter or cook.'),
+      h('p', { class: 'hint' }, 'To let someone in, make them a floor manager (in the floor book: Settings, People and floor code) or a sous chef (in the kitchen book: Settings, People). To take someone out, change their role there to waiter or cook.'),
       h('div', { class: 'btns' }, h('a', { class: 'btn', href: '../floor/' }, K.icon('glass'), 'Open the floor book'), h('button', { class: 'btn', type: 'button', onclick: open('settings') }, 'Back'))));
   }
 

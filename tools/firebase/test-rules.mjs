@@ -200,7 +200,7 @@ await expect('owner reads the kitchen code and the floor code', true, () => getD
 await expect('owner makes a waiter floor manager', true, () => updateDoc(boss.d('members/' + C2), { role: 'manager' }));
 await expect('owner ticks a list', true, () => setDoc(boss.d('checks/z'), { date: 'z' }));
 
-// the back office: sales, costs and event money, for the owner, the head chef, devs and floor managers only.
+// the back office: sales, costs and event money, for the owner, the head chef, sous chefs, devs and floor managers only.
 // By now boss is the owner, manager a floor manager and chef calls themselves sous chef; the cook, the waiter and
 // the dev from above have left, so three new people join.
 const dev = person('dev'), D = (await signInAnonymously(dev.auth)).user.uid;
@@ -233,10 +233,11 @@ await expect('cook cannot read the sales', false, () => getDoc(cook3.d('hypedays
 await expect('cook cannot read the deliveries', false, () => getDocs(collection(cook3.db, 'purchases')));
 await expect('cook cannot read what an event costs', false, () => getDoc(cook3.d('evmoney/e2')));
 await expect('cook cannot change the event', false, () => updateDoc(cook3.d('events/e2'), { title: 'Mine' }));
-await expect('a sous chef cannot read the sales', false, () => getDoc(chef.d('hypedays/2026-10-26')));
-await expect('...nor the cost prices', false, () => getDoc(chef.d('bosettings/costs')));
-await expect('...nor what an event costs', false, () => getDoc(chef.d('evmoney/e2')));
-await expect('...but still adds an event', true, () => setDoc(chef.d('events/e3'), { title: 'Brunch', date: '2026-11-08' }));
+await expect('a sous chef reads the sales', true, () => getDoc(chef.d('hypedays/2026-10-26')));
+await expect('...and the cost prices', true, () => getDoc(chef.d('bosettings/costs')));
+await expect('...and what an event costs', true, () => getDoc(chef.d('evmoney/e2')));
+await expect('...writes down a delivery', true, () => setDoc(chef.d('purchases/p2'), { date: '2026-10-27', supplier: 'Fish', kind: 'food', amount: 80 }));
+await expect('...and adds an event', true, () => setDoc(chef.d('events/e3'), { title: 'Brunch', date: '2026-11-08' }));
 await expect('cook cannot write sales', false, () => setDoc(cook3.d('hypedays/2026-10-27'), { day: '2026-10-27', total: 1 }));
 await expect('a viewer cannot read the sales', false, () => getDoc(watcher.d('hypedays/2026-10-26')));
 await expect('signed-out phone cannot read the sales', false, () => getDoc(nobody.d('hypedays/2026-10-26')));

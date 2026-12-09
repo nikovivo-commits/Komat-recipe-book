@@ -9,8 +9,8 @@ rules_version = '2';
 //   managers run it. Waiters and floor managers read the kitchen book but change nothing in it;
 //   cooks can use the floor book like waiters, and the chefs have the full rights there too.
 //   The back office (office/) shares it as well: the sales read from Hype, the costs, the deliveries
-//   and the money side of events. Only the owner, the head chef, devs and the floor managers can
-//   read or change those; sous chefs, cooks and waiters cannot. Floor managers also add and
+//   and the money side of events. Only the owner, the head chef, the sous chefs, devs and the floor
+//   managers can read or change those; cooks and waiters cannot. Floor managers also add and
 //   change events, which everyone on the team reads.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -30,8 +30,8 @@ service cloud.firestore {
     function floorWriter() { return member() && get(mePath()).data.role != 'viewer'; }
     function floorAdmin() { return member() && get(mePath()).data.role in ['manager', 'sous', 'admin', 'owner', 'dev']; }
     function floorRole(r) { return r in ['viewer', 'waiter', 'manager']; }
-    // the back office: the owner, the head chef, devs and the floor managers
-    function officeRole() { return member() && get(mePath()).data.role in ['manager', 'admin', 'owner', 'dev']; }
+    // the back office: the owner, the head chef, the sous chefs, devs and the floor managers
+    function officeRole() { return member() && get(mePath()).data.role in ['manager', 'sous', 'admin', 'owner', 'dev']; }
     function isOwnerDoc(uid) { return exists(ownerPath()) && get(ownerPath()).data.uid == uid; }
     function goodName(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 40; }
 

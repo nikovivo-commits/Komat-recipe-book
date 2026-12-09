@@ -135,7 +135,7 @@
       K.canEdit() ? link('upload', 'Add from a file', 'Wines, notes or a week prepared as a file', importFile) : null,
       K.canEdit() ? link('download', 'Backup', 'Save everything in the floor book to a file', exportFile) : null,
       /* the back office opens for the owner, the head chef and the floor managers */
-      !fire || ['manager', 'admin', 'owner', 'dev'].includes(K.me.role) ? link('board', 'The back office', 'Sales, costs, stock and events, for managers', null, { href: '../office/' }) : null,
+      !fire || ['manager', 'sous', 'admin', 'owner', 'dev'].includes(K.me.role) ? link('board', 'The back office', 'Sales, costs, stock and events, for managers', null, { href: '../office/' }) : null,
       link('kitchen', 'The kitchen book', 'Recipes, prep lists and The Brigade', null, { href: '../' }),
       fire ? h('button', { class: 'btn wide', type: 'button', onclick: () => K.Fire.signOut() }, 'Sign out of this phone') : null));
   };
