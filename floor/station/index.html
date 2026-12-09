@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Komat · the restaurant computer</title>
+<style>
+body { margin: 0; background: #16161d; color: #f2f1f7; font: 17px/1.55 system-ui, -apple-system, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 18px 60px; }
+h1 { font-size: 1.9rem; line-height: 1.15; margin: 0 0 8px; } h2 { font-size: 1.15rem; margin: 30px 0 8px; }
+p, li { color: #cfcde0; } ol { padding-left: 22px; } li { margin: 8px 0; }
+a.btn { display: inline-block; margin: 8px 0; padding: 14px 20px; border-radius: 12px; background: #6c4df6; color: #fff; font-weight: 700; text-decoration: none; }
+code { background: #262636; padding: 2px 6px; border-radius: 6px; font-size: .92em; }
+.note { border: 1px solid #34334a; border-radius: 12px; padding: 12px 14px; }
+</style></head><body><main>
+<h1>Set up the restaurant computer</h1>
+<p>One computer that stays on in the restaurant answers the Refresh button in the floor book. When a floor manager presses Refresh on any phone, this computer reads the reservations off its open Reservation.Tools page and brings them into the book. It does nothing unless someone presses Refresh.</p>
+
+<h2>1. Chrome and the two pages</h2>
+<ol>
+<li>Install Google Chrome and open it.</li>
+<li>Open Reservation.Tools, sign in, and leave it on the page that lists the reservations.</li>
+<li>In a second window, open the <a href="../" style="color:#a99bff">floor book</a> and sign in as a floor manager.</li>
+</ol>
+
+<h2>2. The Komat station extension</h2>
+<a class="btn" href="komat-station.zip" download>Download the extension</a>
+<ol>
+<li>Double-click the downloaded file. A folder called <code>komat-station</code> appears. Move it to Documents and leave it there.</li>
+<li>In Chrome, type <code>chrome://extensions</code> in the address bar and press Enter.</li>
+<li>Turn on <b>Developer mode</b> (top right).</li>
+<li>Press <b>Load unpacked</b> and pick the <code>komat-station</code> folder.</li>
+<li>Reload the Reservation.Tools page and the floor book page once.</li>
+</ol>
+
+<h2>3. Tell the floor book this is the restaurant computer</h2>
+<ol>
+<li>In the floor book, open Tonight, then Guests.</li>
+<li>Open <b>The restaurant computer</b> and press <b>Make this browser the restaurant computer</b>.</li>
+<li>It should say "The station extension is on."</li>
+<li>Press <b>Refresh</b> on your phone. Within about 20 seconds it should say "Refreshed at …".</li>
+</ol>
+
+<h2>4. Keep it running all day</h2>
+<ol>
+<li>Keep it plugged in with the lid open.</li>
+<li>System Preferences, Energy Saver: tick "Prevent computer from sleeping automatically when the display is off" and "Start up automatically after a power failure".</li>
+<li>Keep the two Chrome windows side by side, both visible, not minimised. Chrome slows down pages it thinks nobody is looking at.</li>
+<li>In Chrome settings, Performance: turn Memory Saver off, or add both pages to "Always keep these sites active".</li>
+<li>After a restart: open Chrome, open the two pages again, sign in if asked.</li>
+</ol>
+
+<p class="note">If Refresh fails, the floor book says why under the button. On the restaurant computer, Guests, The restaurant computer, "What the last refresh saw" lists the field names it found on the page (never guest details). A photo of that is what is needed to fix it.</p>
+</main></body></html>

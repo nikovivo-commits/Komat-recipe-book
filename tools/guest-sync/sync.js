@@ -66,7 +66,7 @@ function book() {
     clone: (o) => (o == null ? o : JSON.parse(JSON.stringify(o))), ymd: ymd,
     day: (n) => { const d = new Date(); d.setDate(d.getDate() + (n || 0)); return ymd(d); },
     normName: (x) => String(x || '').toLowerCase().replace(/[^a-z0-9а-яё ]/g, ' ').replace(/\s+/g, ' ').trim() };
-  vm.runInNewContext(fs.readFileSync(src, 'utf8'), { window: { K: K }, console: console, Date: Date, JSON: JSON, Math: Math, Promise: Promise, Set: Set, setTimeout: setTimeout }, { filename: src });
+  vm.runInNewContext(fs.readFileSync(src, 'utf8'), { window: { K: K, addEventListener: () => {} }, location: { origin: '' }, console: console, Date: Date, JSON: JSON, Math: Math, Promise: Promise, Set: Set, setTimeout: setTimeout }, { filename: src });
   return K;
 }
 /* a file saved by Excel may not be UTF-8: read Bulgarian Windows text too */
