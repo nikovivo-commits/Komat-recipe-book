@@ -8,12 +8,13 @@
   const K = window.K, D = K.D, ui = K.ui;
 
   /* cloud.js: which collections a backup of this book holds, and who runs it. Nobody joins the back office with a
-     code: it opens for the owner, the head chef and the floor managers, on the account they already have. */
+     code: it opens for the owner, the head chef, the sous chefs and the floor managers, on the account they
+     already have. */
   K.APP = 'office';
   K.BOOK = ['hypedays', 'hypesales', 'bosettings', 'purchases', 'bocounts', 'evmoney'];
-  K.OFFICE_ROLES = ['manager', 'admin', 'owner', 'dev'];
+  K.OFFICE_ROLES = ['manager', 'sous', 'admin', 'owner', 'dev'];
   K.FULL_ROLES = K.OFFICE_ROLES;
-  K.VIEW_ROLES = ['viewer', 'cook', 'waiter', 'sous'];
+  K.VIEW_ROLES = ['viewer', 'cook', 'waiter'];
   K.officeOK = () => K.mode !== 'firebase' || !!(K.me && K.OFFICE_ROLES.includes(K.me.role));
 
   /* VAT in the prices Hype rings up; the hour a business day turns over (a bill at 01:30 belongs to the evening
