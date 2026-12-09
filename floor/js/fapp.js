@@ -275,6 +275,12 @@
     const wines = ids.filter((id) => !K.DRINK_KINDS.includes(docs['wines/' + id].colour));
     if (wines[0]) docs['cellarmoves/demo-open-1'] = { w: wines[0], n: 0, at: now - 4 * day, by: 'demo', name: 'Demo', why: 'open' };
     if (wines[5]) docs['cellarmoves/demo-open-2'] = { w: wines[5], n: 0, at: now - day, by: 'demo', name: 'Demo', why: 'open' };
+    /* two made-up events, so the Tonight page shows what a booking from the back office looks like here */
+    docs['events/demo-1'] = { title: 'Birthday dinner', date: K.day(2), time: '19:30', kind: 'Private dinner', guests: '14', status: 'confirmed', contact: 'Demo Guest', phone: '+359 88 000 0000',
+      area: 'The long table by the window', floorNotes: 'A cake comes from outside: bring it out after the main course, with candles. Two children.', drinks: 'A welcome glass of sparkling, then wine by the bottle from the list.',
+      menu: '', notes: '', dishes: [{ name: 'Tasting menu', link: '', qty: '14' }], tasks: [], created: now, source: 'office' };
+    docs['events/demo-2'] = { title: 'Company lunch', date: K.day(9), time: '12:30', kind: 'Group', guests: '24', status: 'pending', contact: 'Demo Company', phone: '',
+      area: 'The whole back room', floorNotes: 'One bill, paid by bank transfer.', drinks: '', menu: '', notes: '', dishes: [], tasks: [], created: now, source: 'office' };
   }
 
   /* once the book is all there, whoever runs it gets the newer house menu brought in (see K.houseSync) */
@@ -307,7 +313,7 @@
     K.demo = !!window.KOMAT_DEMO;
     /* the demo is built from the house menu and drinks list that come with the app, plus made-up stock */
     const house = K.demo ? await fetch('floor/data/house.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-    K.db = new K.LocalDB(house ? (docs) => demoSeed(docs, house) : seed, K.demo ? 'komat.floor.demo.v15' : 'komat.floor.db.v1');
+    K.db = new K.LocalDB(house ? (docs) => demoSeed(docs, house) : seed, K.demo ? 'komat.floor.demo.v16' : 'komat.floor.db.v1');
     await K.LocalAssets.init();
     K.assets = K.LocalAssets;
     K.me = { id: '', admin: true, canWrite: true, name: K.demo ? 'Demo' : K.store.get('fohName', '') };

@@ -31,6 +31,18 @@
         h('span', { class: 'to-txt' }, h('b', null, 'A stock count is running'), h('span', { class: 'muted' }, done + ' of ' + all.length + ' counted. Tap to count.')), K.icon('next')));
     }
 
+    /* what is booked: tonight's event first, then the next two weeks. The booking is kept in the back office,
+       the food in the kitchen book; the floor reads both here, without the money. (The month is the first three
+       letters of its full name: Bulgarian's own short month is a number.) */
+    const evs = K.floorEvents();
+    if (evs.length) w.append(h('section', { class: 'to-card' },
+      h('div', { class: 'to-h' }, K.icon('rota'), h('h2', null, 'Events'), evs.some((e) => e.date === K.day(0)) ? h('span', { class: 'to-n low' }, 'Today') : null),
+      h('div', { class: 'to-rows' }, evs.slice(0, ui.evAll ? 20 : 3).map((e) => h('button', { type: 'button', class: 'to-row', onclick: () => { ui.sheet = { type: 'fevent', id: e.id }; K.render(); } },
+        h('span', { class: 'evt-when-box' }, h('span', { class: 'evt-day mono' }, String(K.parseYmd(e.date).getDate())), h('span', { class: 'evt-mon' }, K.prettyDate(e.date, { month: 'long' }).slice(0, 3))),
+        h('span', { class: 'to-txt' }, h('b', null, e.title || 'Event'), h('span', { class: 'muted' }, [evWhen(e), e.time, e.guests ? e.guests + ' guests' : '', e.status === 'pending' ? 'Not confirmed yet' : ''].filter(Boolean).join(' · '))),
+        K.icon('next')))),
+      evs.length > 3 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.evAll = !ui.evAll; K.render(); } }, ui.evAll ? 'Show fewer' : 'See all ' + evs.length) : null));
+
     /* answers given in the demo on this device, waiting to be brought into the real book */
     const waiting = K.canEdit() && K.demoPending && !ui.demoLater ? K.demoPending() : 0;
     if (waiting) w.append(h('section', { class: 'to-card to-demo' },
@@ -78,6 +90,26 @@
       h('span', { class: 'to-txt' }, h('h2', null, 'The quiz'), h('span', { class: 'muted' }, 'Ten questions, twenty seconds each')),
       h('button', { type: 'button', class: 'btn', onclick: () => K.go('quiz') }, 'Play')));
     return { body: body, solid: true };
+  };
+
+  /* an event, as the floor needs it: when, how many, where, what was promised, what the kitchen sends */
+  const evWhen = (e) => (e.date === K.day(0) ? 'Today' : e.date === K.day(1) ? 'Tomorrow' : K.prettyDate(e.date, { weekday: 'long' }));
+  K.SHEETS.fevent = function (S) {
+    const e = D.events.find((x) => x.id === S.id);
+    if (!e) return null;
+    const dishes = (e.dishes || []).filter((x) => x && x.name);
+    const part = (label, kids) => h('div', { class: 'evt-block' }, h('span', { class: 'label' }, label), kids);
+    return K.sheet(e.title || 'Event', h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, [evWhen(e) + ', ' + K.prettyDate(e.date, { day: 'numeric', month: 'long' }), e.time, e.kind, e.guests ? e.guests + ' guests' : ''].filter(Boolean).join(' · ')),
+      e.status === 'pending' ? h('p', { class: 'banner warn' }, 'Not confirmed yet') : null,
+      e.area ? part('Where', h('p', { class: 'prose' }, e.area)) : null,
+      e.floorNotes ? part('For the floor', h('p', { class: 'prose' }, e.floorNotes)) : null,
+      e.drinks ? part('Drinks agreed', h('p', { class: 'prose' }, e.drinks)) : null,
+      dishes.length || e.menu ? part('From the kitchen', [
+        dishes.length ? h('ul', { class: 'evt-dishes' }, dishes.map((x) => h('li', null, h('span', null, x.name), x.qty ? h('span', { class: 'muted' }, ' · ' + x.qty + ' portions') : null))) : null,
+        e.menu ? h('p', { class: 'prose' }, e.menu) : null])
+        : h('p', { class: 'hint' }, 'The kitchen has not added the food yet.'),
+      e.contact || e.phone ? part('Booked by', h('p', { class: 'prose' }, e.contact || '', e.contact && e.phone ? ' · ' : '', e.phone ? h('a', { class: 'linkish', href: 'tel:' + String(e.phone).replace(/[^\d+]/g, '') }, e.phone) : null)) : null));
   };
 
   /* one search over the menu and the drinks list */

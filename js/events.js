@@ -41,6 +41,9 @@
       }))));
     if (e.menu) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Menu notes'), h('p', { class: 'prose' }, e.menu)));
     if (e.notes) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Notes for the kitchen'), h('p', { class: 'prose' }, e.notes)));
+    /* what the back office wrote for the floor: where they sit, how it runs, the drinks agreed */
+    if (e.area || e.floorNotes || e.drinks) card.append(h('div', { class: 'evt-block' }, h('span', { class: 'label' }, 'Front of house'),
+      e.area ? h('p', { class: 'prose' }, e.area) : null, e.floorNotes ? h('p', { class: 'prose' }, e.floorNotes) : null, e.drinks ? h('p', { class: 'prose' }, 'Drinks: ' + e.drinks) : null));
     if (e.emailNotes) card.append(h('details', { class: 'evt-block' }, h('summary', { class: 'label' }, 'From the booking email'), h('p', { class: 'prose' }, e.emailNotes)));
     if (e.source === 'email' && !dishes.length && K.me.admin && e.status !== 'cancelled') card.append(h('p', { class: 'banner warn' }, 'Added from the booking email. Tap Edit to add the food, then “Make the prep list from the food”.'));
     const nb = K.notifyTeamBtn && K.notifyTeamBtn(e); if (nb) card.append(nb);
@@ -166,7 +169,8 @@
         tasks: e.tasks.filter((k) => (k.text || '').trim()).map((k) => ({ id: k.id || 't' + K.uid(), text: k.text.trim(), station: k.station || 'hot', before: +k.before || 0 })),
         updated: Date.now(), created: +e.created || Date.now(),
       };
-      ['source', 'uid', 'emailNotes', 'emailLink', 'emailSubject', 'createdAt', 'announce'].forEach((k) => { if (e[k] !== undefined) body[k] = e[k]; });
+      /* 'phone' to 'drinks' are the booking's front-of-house side, written in the back office */
+      ['source', 'uid', 'emailNotes', 'emailLink', 'emailSubject', 'createdAt', 'announce', 'phone', 'area', 'floorNotes', 'drinks'].forEach((k) => { if (e[k] !== undefined) body[k] = e[k]; });
       ui.sheet = null; ui.calSel = body.date; ui.calMonth = body.date.slice(0, 7);
       K.saveEvent(id, body);
     };
