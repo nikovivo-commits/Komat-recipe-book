@@ -6,7 +6,7 @@
   const K = window.K, h = K.h, D = K.D, ui = K.ui, C = K.chart;
   const shift = (ds, n) => K.ymd(K.addDays(K.parseYmd(ds), n));
   const WD = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const PERIODS = [['7', '7 days'], ['28', '4 weeks'], ['month', 'This month'], ['lastmonth', 'Last month'], ['91', '3 months'], ['365', '12 months']];
+  const PERIODS = [['7', '7 days'], ['28', '4 weeks'], ['month', 'This month'], ['lastmonth', 'Last month'], ['91', '3 months'], ['365', '12 months'], ['730', '2 years']];
 
   /* the stretch asked for and the one before it, to compare with */
   K.periodOf = function (key) {
@@ -21,6 +21,8 @@
       return { from: from, to: to, pFrom: K.ymd(pFirst), pTo: pTo, name: first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), before: key === 'month' ? 'the same days of ' + pFirst.toLocaleDateString('en-GB', { month: 'long' }) : pFirst.toLocaleDateString('en-GB', { month: 'long' }), span: 70 };
     }
     const n = +key || 28;
+    /* two years stand alone: there is nothing before them to compare with */
+    if (n >= 730) return { from: shift(end, -(n - 1)), to: end, pFrom: shift(end, -(n + 1)), pTo: shift(end, -n), name: 'The last 2 years', before: 'the days before', span: n + 5 };
     return { from: shift(end, -(n - 1)), to: end, pFrom: shift(end, -(2 * n - 1)), pTo: shift(end, -n), name: 'The last ' + (PERIODS.find((p) => p[0] === key) || ['', n + ' days'])[1], before: 'the ' + (PERIODS.find((p) => p[0] === key) || ['', n + ' days'])[1] + ' before', span: 2 * n + 5 };
   };
   const dayCount = (from, to) => Math.round((K.parseYmd(to) - K.parseYmd(from)) / 86400000) + 1;
@@ -145,7 +147,7 @@
           list.length > 10 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.bfAll = !ui.bfAll; K.render(); } }, ui.bfAll ? 'Show the first ten' : 'Show all ' + list.length) : null),
         { head: [unitName(B), 'Things given', 'Bills'].concat(money ? ['Cost'] : []), num: [1, 2, 3], rows: cols.map((c) => [c.label, K.num(c.value), String(c.bills)].concat(money ? [K.eur(c.cost, 2)] : [])) })));
     }
-    if (a.gift.qty > 0) grid.append(K.giftNote(a.gift, K.eur));
+    if (a.gift.qty > 0) { const gn = K.giftNote(a.gift, K.eur); if (gn) grid.append(gn); }
 
     /* each waiter */
     if (a.ops.length) {
