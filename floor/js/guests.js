@@ -144,6 +144,15 @@
     crownMemo.set(pack, set); return set;
   }
   const crown = () => h('span', { class: 'gst-crown', title: 'A regular: more than 5 visits', role: 'img', 'aria-label': 'A regular: more than 5 visits' }, '👑');
+  /* three more marks, read off the visits a guest has made: held an event with us (a table of 15 or more),
+     ordered the tasting menu, ordered caviar (the last two from the till's bills) */
+  const MARKS = { event: ['🎉', 'Event host', 'Held an event with us: 15 or more guests'], tasting: ['🍽️', 'Tasting menu', 'Has ordered the tasting menu'], caviar: ['', 'Caviar', 'Has ordered caviar'] };
+  const TASTING = /дегустац|tasting/i, CAVIAR = /хайвер|caviar/i;
+  function marksOf(g) {
+    const vs = came(g, K.day(0)), items = (re) => vs.some((v) => ((v.b && v.b.it) || []).some((i) => re.test(i.n)));
+    return [vs.some((v) => (v.p || 0) >= 15) ? 'event' : '', items(TASTING) ? 'tasting' : '', items(CAVIAR) ? 'caviar' : ''].filter(Boolean);
+  }
+  const mark = (k) => h('span', { class: 'gst-mark m-' + k, title: MARKS[k][2], role: 'img', 'aria-label': MARKS[k][2] }, MARKS[k][0]);
   function dayDoc(date, pack) {
     const today = K.day(0), list = [], top = crowned(pack);
     Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((gid) => {
@@ -151,7 +160,7 @@
       (g.v || []).forEach((v) => {
         if (v.d !== date || v.s === 'cx') return;
         const past = came(g, v.d < today ? v.d : today).sort((a, b) => b.d.localeCompare(a.d));
-        list.push({ gid: gid, rid: v.r, top: top.has(gid), name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
+        list.push({ gid: gid, rid: v.r, top: top.has(gid), mk: marksOf(g), name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
           n: past.length, last: past.length ? past[0].d : '', first: past.length ? past[past.length - 1].d : '', ns: (g.v || []).filter((x) => x.s === 'ns').length,
           fav: favOf(past),
           hist: past.filter((x) => x.nt || x.in || x.o).slice(0, 3).map((x) => ({ d: x.d, nt: [x.o, x.nt, x.in].filter(Boolean).join(' · ').slice(0, 200) })) });
@@ -305,9 +314,9 @@
   const special = (r) => /birthday|рожден|anniv|годишн|юбил|proposal|предложен/i.test([r.o, r.nt, r.in].join(' '));
   const allergy = (r) => /allerg|алерг|celiac|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен/i.test([r.nt, r.in, r.tg].join(' '));
   function guestRow(r, full) {
-    const tags = [r.top ? ['Crown guest', 'top'] : r.n >= 4 ? ['Regular', 'reg'] : null, r.p >= 6 ? ['Group', 'grp'] : null, special(r) ? ['Occasion', 'occ'] : null, allergy(r) ? ['Diet / allergy', 'alg'] : null, r.ns >= 2 ? ['No-shows: ' + r.ns, 'ns'] : null].filter(Boolean);
+    const tags = (r.mk || []).filter((k) => MARKS[k]).map((k) => [MARKS[k][1], 'mk']).concat([r.top ? ['Crown guest', 'top'] : r.n >= 4 ? ['Regular', 'reg'] : null, r.p >= 6 ? ['Group', 'grp'] : null, special(r) ? ['Occasion', 'occ'] : null, allergy(r) ? ['Diet / allergy', 'alg'] : null, r.ns >= 2 ? ['No-shows: ' + r.ns, 'ns'] : null]).filter(Boolean);
     return h('div', { class: 'gst' + (r.n ? ' back' : '') + (r.top ? ' crowned' : '') },
-      h('div', { class: 'gst-top' }, h('b', { class: 'gst-name' }, r.name || 'Guest', r.top ? crown() : null), h('span', { class: 'gst-when mono' }, r.t || '')),
+      h('div', { class: 'gst-top' }, h('b', { class: 'gst-name' }, r.name || 'Guest', r.top ? crown() : null, (r.mk || []).filter((k) => MARKS[k]).map(mark)), h('span', { class: 'gst-when mono' }, r.t || '')),
       h('span', { class: 'muted' }, where(Object.assign({}, r, { t: '' }))),
       h('span', { class: 'gst-visit' + (r.n ? ' back' : '') }, visitLine(r)),
       tags.length ? h('span', { class: 'gst-tags' }, tags.map((t) => h('span', { class: 'gtag ' + t[1] }, t[0]))) : null,
@@ -323,7 +332,7 @@
     if (!doc) return K.canEdit() ? h('button', { type: 'button', class: 'to-card to-link', onclick: () => K.go('guests') }, K.icon('team'),
       h('span', { class: 'to-txt' }, h('b', null, 'Guests tonight'), h('span', { class: 'muted' }, D.guestDenied ? 'Not readable yet: the new database rules are not published.' : 'Bring in the reservations to see who is coming.')), K.icon('next')) : null;
     const list = doc.list || [], covers = list.reduce((a, r) => a + (r.p || 0), 0);
-    const back = list.filter((r) => r.n), key = list.filter((r) => r.n >= 2 || r.p >= 6 || special(r) || allergy(r) || r.in).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
+    const back = list.filter((r) => r.n), key = list.filter((r) => r.n >= 2 || r.top || (r.mk || []).length || r.p >= 6 || special(r) || allergy(r) || r.in).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
     return h('section', { class: 'to-card to-guests' },
       h('div', { class: 'to-h' }, K.icon('team'), h('h2', null, 'Guests tonight'), h('button', { type: 'button', class: 'to-see', onclick: () => K.go('guests') }, 'See all ' + list.length)),
       list.length ? h('div', { class: 'gst-nums' },
@@ -369,7 +378,7 @@
       h('p', { class: 'muted' }, q ? gs.length + ' of ' + total + ' guests' : total + ' guests · the most visits first'),
       h('div', { class: 'to-rows' }, gs.slice(0, 60).map((g) => h('button', { type: 'button', class: 'to-row framed gst-pick', onclick: () => { ui.sheet = { type: 'guest', id: g.id }; K.render(); } },
         h('span', { class: 'gst-count mono' }, String(g.c)),
-        h('span', { class: 'to-txt' }, h('b', null, g.n || 'Guest', tops.has(g.id) ? crown() : null), h('span', { class: 'muted' }, g.l ? 'Last here ' + nice(g.l) : 'Not been yet')), K.icon('next')))));
+        h('span', { class: 'to-txt' }, h('b', null, g.n || 'Guest', tops.has(g.id) ? crown() : null, marksOf(g).map(mark)), h('span', { class: 'muted' }, g.l ? 'Last here ' + nice(g.l) : 'Not been yet')), K.icon('next')))));
   }
   K.SHEETS.guest = function (S) {
     const pid = packOf(S.id), g = D.guestPack && D.guestPack[pid] && D.guestPack[pid][S.id];
@@ -378,6 +387,7 @@
     const ST = { ok: '', bk: 'Not marked as seated', cx: 'Cancelled', ns: 'No-show' };
     return K.sheet(g.n || 'Guest', h('div', { class: 'stack gprof' },
       crowned(D.guestPack).has(S.id) ? h('p', { class: 'gprof-crown' }, crown(), ' ', 'A regular: more than 5 visits') : null,
+      marksOf(g).map((k) => h('p', { class: 'gprof-crown mk' }, mark(k), ' ', MARKS[k][2])),
       h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(n)), 'visits'),
         h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'ns').length)), 'no-shows'), h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'cx').length)), 'cancelled')),
       g.e || g.ph ? h('p', { class: 'gprof-contact' }, g.e ? h('a', { href: 'mailto:' + g.e }, g.e) : null, g.e && g.ph ? ' · ' : '', g.ph ? h('a', { href: 'tel:' + g.ph.replace(/[^\d+]/g, '') }, g.ph) : null) : null,

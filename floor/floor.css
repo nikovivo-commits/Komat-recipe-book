@@ -1133,3 +1133,10 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .gst.crowned, .gst.crowned.back { border: 1.5px solid #E2B33C; background: linear-gradient(180deg, rgba(226, 179, 60, .12), transparent 60%), var(--surface); }
 .gtag.top { border-color: #E2B33C; color: #E9C25A; }
 .gprof-crown { margin: 0; font-weight: 700; color: #E9C25A; }
+/* marks beside a guest's name: event host, tasting menu, caviar */
+.gst-mark { margin-left: 6px; font-size: 1.05em; line-height: 1; }
+.gst-mark.m-caviar { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.18em; border-radius: 50%; border: 1.5px solid #C9A227;
+  background: radial-gradient(circle at 34% 36%, #6b7280 0 9%, #0b0b10 10% 22%, transparent 23%), radial-gradient(circle at 66% 40%, #6b7280 0 8%, #0b0b10 9% 21%, transparent 22%), radial-gradient(circle at 48% 68%, #6b7280 0 9%, #0b0b10 10% 23%, transparent 24%), #2a2a34; }
+.gtag.mk { border-color: var(--line); color: var(--ink); }
+.gprof-crown.mk { color: var(--ink); font-weight: 600; }
+.guests > .block-title { margin-top: 14px; }
