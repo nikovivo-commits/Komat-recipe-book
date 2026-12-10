@@ -523,6 +523,9 @@
     try { fromStation2(d, id, diag); } catch (e) { finish(id, 0, 'Reading failed: ' + ((e && e.message) || 'unknown'), diag); }
   }
   function fromStation2(d, id, diag) {
+    /* what the page calls its statuses, and how many of each: words of the tool, nothing about a guest */
+    try { const cnt = {}; (d.rows || []).forEach((r) => Object.keys(r).forEach((k) => { if (/status|state/i.test(k) && String(r[k]).length < 40) { const x = k + '=' + r[k]; cnt[x] = (cnt[x] || 0) + 1; } }));
+      diag = ['Statuses on the page: ' + Object.keys(cnt).slice(0, 30).map((x) => x + ' ×' + cnt[x]).join(' | ')].concat(diag); } catch (e) { /* only a note */ }
     if (!Array.isArray(d.rows) || !d.rows.length) { finish(id, 0, d.error || 'No reservations were found on the reservation tool page.', diag); return; }
     const P = K.parseReservations(K.rowsToCsv(d.rows.slice(0, 50000)));
     if (P.missing.length) { finish(id, 0, 'The page was read, but no ' + P.missing.join(' or ') + ' was found in it.', diag); return; }
