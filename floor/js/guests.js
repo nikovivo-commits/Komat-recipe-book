@@ -204,9 +204,12 @@
          no longer has is cancelled. If it turns up on the page again, the next Refresh brings it back. */
       if (whole) {
         const seen = {}, days = {}, today = K.day(0);
-        list.forEach((r) => { seen[r.rid] = true; if (r.d >= today) days[r.d] = true; });
+        list.forEach((r) => { seen[r.rid] = true; if (r.d >= today) days[r.d] = (days[r.d] || 0) + 1; });
+        const lost = {};
         Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => (pack[p][id].v || []).forEach((v) => {
-          if (days[v.d] && v.s === 'bk' && !seen[v.r]) { v.s = 'cx'; v.gone = 1; dirty[p] = true; } })));
+          if (days[v.d] && v.s === 'bk' && !seen[v.r]) (lost[v.d] = lost[v.d] || []).push({ v: v, p: p }); })));
+        /* a day that would lose more bookings than the page has for it looks like half a reading: left alone */
+        Object.keys(lost).forEach((d) => { if (lost[d].length > days[d]) return; lost[d].forEach((x) => { x.v.s = 'cx'; x.v.gone = 1; dirty[x.p] = true; }); });
       }
       crownMemo.delete(pack);
       const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
@@ -516,7 +519,7 @@
     if (P.missing.length) { finish(id, 0, 'The page was read, but no ' + P.missing.join(' or ') + ' was found in it.', diag); return; }
     if (!P.list.length) { finish(id, 0, 'The page was read, but it holds no reservations with a date and a guest.', diag); return; }
     clearTimeout(giveUp);
-    K.importReservations(P.list, null, true).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
+    K.importReservations(P.list, null, !!d.whole).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
   }
   function stationBox() {
     const g = D.guestSync || {}, on = isStation();
