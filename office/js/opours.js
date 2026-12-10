@@ -180,7 +180,7 @@
   const pad = (n) => String(n).padStart(2, '0');
   K.SHEETS.countfile = function (S) {
     if (S.when == null) { const d = new Date(); S.when = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-    const pick = () => K.pickFile('.csv,.txt,text/csv,text/plain', false, (f) => f[0].text().then((t) => { S.got = readCount(t); K.render(); }, () => K.toast('That file could not be read.', { tone: 'bad' })));
+    const pick = () => K.pickFile('', false, (f) => f[0].text().then((t) => { S.got = readCount(t); if (!S.got.rows.length) K.toast('No drink was found in that file. It must be the count file that ends in .csv, not the Excel one.', { tone: 'bad' }); K.render(); }, () => K.toast('That file could not be read.', { tone: 'bad' })));
     const save = async () => {
       const at = new Date(S.when).getTime();
       if (!at || at > Date.now() + 60000) { K.toast('Set when the count was made. It cannot be later than now.', { tone: 'bad' }); return; }
@@ -193,6 +193,9 @@
       h('p', { class: 'hint' }, 'For a count made on paper. The file has a line for each drink: its name as on the count sheet, the bottles (an open bottle as its part), and for spirits the millilitres. Every drink in the file gets this count, made at the time you set here.'),
       K.field('When the count was made', h('input', { class: 'input', type: 'datetime-local', value: S.when, oninput: (e) => { S.when = e.target.value; } })),
       h('button', { type: 'button', class: 'btn' + (g ? '' : ' primary') + ' wide', onclick: pick }, g ? 'Choose another file' : 'Choose the file'),
+      /* a phone that will not hand over the file: the lines can be pasted instead */
+      g && g.rows.length ? null : K.field('Or paste the lines of the file here', h('textarea', { class: 'input', rows: 4, placeholder: 'Drink;Bottles;Millilitres', oninput: (e) => { S.paste = e.target.value; } })),
+      g && g.rows.length ? null : h('button', { type: 'button', class: 'btn wide', onclick: () => { S.got = readCount(S.paste || ''); if (!S.got.rows.length) K.toast('No drink was found in those lines.', { tone: 'bad' }); K.render(); } }, 'Read the pasted lines'),
       g ? h('p', { class: 'banner' }, h('b', null, g.rows.length + ' drinks found. '), g.miss.length ? g.miss.length + ' lines match no drink and are left out: ' + g.miss.join(', ') + '.' : 'Every line matches a drink.') : null,
       g && g.rows.length ? h('div', { class: 'o-facts' }, g.rows.map((r) => h('div', { class: 'o-fact' }, h('span', { class: 'muted' }, title(r.w)), h('b', null, K.qtyText(r.n) + (r.ml != null ? ' · ' + Math.round(r.ml) + ' ml' : ''))))) : null,
       g && g.rows.length ? h('button', { type: 'button', class: 'btn primary wide', disabled: S.busy ? true : null, onclick: save }, S.busy ? 'Saving…' : 'Save these ' + g.rows.length + ' counts') : null), { wide: true });

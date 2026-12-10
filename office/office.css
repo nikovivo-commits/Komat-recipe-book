@@ -113,6 +113,8 @@ button.o-row:hover .to-txt b { text-decoration: underline; text-decoration-color
 
 /* ---------- charts ---------- */
 .ch-tip { position: fixed; z-index: 70; display: grid; gap: 1px; max-width: 260px; padding: 8px 11px; border-radius: 10px; background: #0F0F18; border: 1px solid var(--line); color: var(--ink); font-size: .82rem; line-height: 1.4; pointer-events: none; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .8); }
+/* "display: grid" above would win over the hidden attribute, and the pop-up would never go away */
+.ch-tip[hidden] { display: none; }
 .ch-tip b { font-weight: 800; }
 .ch-tip span { color: var(--soft); }
 .ch-col, .ch-row, .ch-part { outline: none; }
@@ -312,3 +314,9 @@ button.ch-row:hover .ch-name { text-decoration: underline; text-decoration-color
 @media print {
   .tabbar, .top, .o-tbl-btn, .o-foot .btn { display: none !important; }
 }
+
+/* the Sales page in plain words */
+.o-short h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.o-short ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.o-short li { line-height: 1.45; color: var(--soft); }
+.o-short li b { color: var(--ink); font-weight: 600; }

@@ -1,6 +1,6 @@
 /* Offline support for the back office. The app comes from the network when it can, so updates arrive straight
    away, and from the cache when the Wi-Fi drops. The numbers themselves live in the database's own offline copy. */
-const CACHE = 'komat-office-v10';
+const CACHE = 'komat-office-v12';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'office.css',
   'js/odata.js', 'js/oapp.js', 'js/charts.js', 'js/import.js', 'js/osync.js', 'js/today.js', 'js/sales.js', 'js/ostock.js', 'js/opours.js', 'js/costs.js', 'js/oevents.js', 'js/oadmin.js', 'js/demo.js',
