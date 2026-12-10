@@ -135,16 +135,15 @@
   const nobody = (g) => !g.e && !g.ph && (!/\S\s+\S/.test(g.n || '') || (g.v || []).length > 12);
   const came = (g, before) => (nobody(g) ? [] : g.v || []).filter((v) => (v.s === 'ok' || (v.s === 'bk' && v.b)) && v.d < before);
   /* the briefing for one day, written out of the guest book so a waiter's phone reads one small page */
-  /* the crown: the 25 guests who have come most often (at least twice), the most recent first among equals */
-  const CROWNS = 25, crownMemo = new WeakMap();
+  /* the crown: every guest who has come more than five times */
+  const CROWN_OVER = 5, crownMemo = new WeakMap();
   function crowned(pack) {
     if (crownMemo.has(pack)) return crownMemo.get(pack);
-    const today = K.day(0), all = [];
-    Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((gid) => { const vs = came(pack[p][gid], today); if (vs.length >= 2) all.push({ id: gid, n: vs.length, l: vs.reduce((a, v) => (v.d > a ? v.d : a), '') }); }));
-    const set = new Set(all.sort((a, b) => b.n - a.n || b.l.localeCompare(a.l)).slice(0, CROWNS).map((x) => x.id));
+    const today = K.day(0), set = new Set();
+    Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((gid) => { if (came(pack[p][gid], today).length > CROWN_OVER) set.add(gid); }));
     crownMemo.set(pack, set); return set;
   }
-  const crown = () => h('span', { class: 'gst-crown', title: 'One of our 25 most frequent guests', role: 'img', 'aria-label': 'One of our 25 most frequent guests' }, '👑');
+  const crown = () => h('span', { class: 'gst-crown', title: 'A regular: more than 5 visits', role: 'img', 'aria-label': 'A regular: more than 5 visits' }, '👑');
   function dayDoc(date, pack) {
     const today = K.day(0), list = [], top = crowned(pack);
     Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((gid) => {
@@ -306,7 +305,7 @@
   const special = (r) => /birthday|рожден|anniv|годишн|юбил|proposal|предложен/i.test([r.o, r.nt, r.in].join(' '));
   const allergy = (r) => /allerg|алерг|celiac|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен/i.test([r.nt, r.in, r.tg].join(' '));
   function guestRow(r, full) {
-    const tags = [r.top ? ['Top 25 guest', 'top'] : r.n >= 4 ? ['Regular', 'reg'] : null, r.p >= 6 ? ['Group', 'grp'] : null, special(r) ? ['Occasion', 'occ'] : null, allergy(r) ? ['Diet / allergy', 'alg'] : null, r.ns >= 2 ? ['No-shows: ' + r.ns, 'ns'] : null].filter(Boolean);
+    const tags = [r.top ? ['Crown guest', 'top'] : r.n >= 4 ? ['Regular', 'reg'] : null, r.p >= 6 ? ['Group', 'grp'] : null, special(r) ? ['Occasion', 'occ'] : null, allergy(r) ? ['Diet / allergy', 'alg'] : null, r.ns >= 2 ? ['No-shows: ' + r.ns, 'ns'] : null].filter(Boolean);
     return h('div', { class: 'gst' + (r.n ? ' back' : '') + (r.top ? ' crowned' : '') },
       h('div', { class: 'gst-top' }, h('b', { class: 'gst-name' }, r.name || 'Guest', r.top ? crown() : null), h('span', { class: 'gst-when mono' }, r.t || '')),
       h('span', { class: 'muted' }, where(Object.assign({}, r, { t: '' }))),
@@ -378,7 +377,7 @@
     const vs = (g.v || []).slice().sort((a, b) => b.d.localeCompare(a.d)), today = K.day(0), n = came(g, today).length;
     const ST = { ok: '', bk: 'Not marked as seated', cx: 'Cancelled', ns: 'No-show' };
     return K.sheet(g.n || 'Guest', h('div', { class: 'stack gprof' },
-      crowned(D.guestPack).has(S.id) ? h('p', { class: 'gprof-crown' }, crown(), ' ', 'One of our 25 most frequent guests') : null,
+      crowned(D.guestPack).has(S.id) ? h('p', { class: 'gprof-crown' }, crown(), ' ', 'A regular: more than 5 visits') : null,
       h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(n)), 'visits'),
         h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'ns').length)), 'no-shows'), h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'cx').length)), 'cancelled')),
       g.e || g.ph ? h('p', { class: 'gprof-contact' }, g.e ? h('a', { href: 'mailto:' + g.e }, g.e) : null, g.e && g.ph ? ' · ' : '', g.ph ? h('a', { href: 'tel:' + g.ph.replace(/[^\d+]/g, '') }, g.ph) : null) : null,
