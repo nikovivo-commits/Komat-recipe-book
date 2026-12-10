@@ -88,6 +88,7 @@
       body.append(h('h2', { class: 'group-title o-tools-h' }, 'Tools'), h('div', { class: 'mg-list' },
         item('truck', 'To order', need ? need + (need === 1 ? ' drink is' : ' drinks are') + ' at or under the minimum' : 'Nothing is under its minimum', () => K.go('order')),
         item('glass', 'What a sale takes off', (() => { const a = K.pourArticles(), n = a.filter((x) => x.state === 'none').length, g = a.filter((x) => x.state === 'guess').length; return n || g ? [n ? n + ' not matched' : '', g ? g + ' guessed, to check' : ''].filter(Boolean).join(' · ') : 'Every drink article has its rule'; })(), open('pours')),
+        item('clipboard', 'A count from a file', 'A count made on paper, with the hour it was made', open('countfile')),
         item('scale', 'What the count found', 'Missing bottles and extra ones, against what was sold', open('diffs')),
         item('download', 'The count as a file for Hype', 'To put Hype’s own stock right: every counted drink in Hype’s units', exportCount),
         item('sliders', 'Minimums and suppliers', 'How many to keep, who delivers it', open('memo', { f: {} })),

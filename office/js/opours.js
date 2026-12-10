@@ -160,4 +160,41 @@
       h('button', { type: 'button', class: 'btn wide', onclick: () => { put([]); K.toast('It takes nothing off the shelf.'); } }, 'It takes nothing off the shelf'),
       K.pourSet(S.name) ? h('button', { type: 'button', class: 'linkish', onclick: () => { put(null); K.toast('Back to the app’s guess.'); } }, 'Back to the app’s guess') : null));
   };
+  /* ---------- a count written on paper, brought in as a file ----------
+     Lines of "drink;bottles;millilitres": bottles for what is counted in bottles (an open one as its part), millilitres
+     for the spirits, turned into bottles by the bottle's own size. The count is saved with the hour it was made, so
+     what sold after that hour is taken off it. */
+  const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9а-я]+/g, ' ').trim();
+  function readCount(text) {
+    const by = {}, rows = [], miss = [];
+    K.takeList().forEach((w) => { by[plain(title(w))] = w; });
+    String(text).replace(/^﻿/, '').split(/\r?\n/).forEach((line, i) => {
+      const c = line.split(';').map((x) => x.trim());
+      if (!c[0] || (i === 0 && !/\d/.test(c[1] + c[2]))) return;
+      const w = by[plain(c[0])], b = K.hypeTest.num(c[1] || ''), ml = K.hypeTest.num(c[2] || '');
+      if (!w || (b == null && ml == null)) { miss.push(c[0]); return; }
+      rows.push({ w: w, n: Math.round((ml != null && b == null ? ml / (K.bottleL(w) * 1000) : b) * 100) / 100, ml: b == null ? ml : null });
+    });
+    return { rows: rows, miss: miss };
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  K.SHEETS.countfile = function (S) {
+    if (S.when == null) { const d = new Date(); S.when = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    const pick = () => K.pickFile('.csv,.txt,text/csv,text/plain', false, (f) => f[0].text().then((t) => { S.got = readCount(t); K.render(); }, () => K.toast('That file could not be read.', { tone: 'bad' })));
+    const save = async () => {
+      const at = new Date(S.when).getTime();
+      if (!at || at > Date.now() + 60000) { K.toast('Set when the count was made. It cannot be later than now.', { tone: 'bad' }); return; }
+      S.busy = true; K.render();
+      for (const r of S.got.rows) await K.countBottles(r.w, r.n, true, { at: at, paper: true });
+      ui.sheet = null; K.refresh(true); K.pourSoon(true); K.toast(S.got.rows.length + ' drinks counted. What sold since is being taken off.');
+    };
+    const g = S.got;
+    return K.sheet('A count from a file', h('div', { class: 'stack' },
+      h('p', { class: 'hint' }, 'For a count made on paper. The file has a line for each drink: its name as on the count sheet, the bottles (an open bottle as its part), and for spirits the millilitres. Every drink in the file gets this count, made at the time you set here.'),
+      K.field('When the count was made', h('input', { class: 'input', type: 'datetime-local', value: S.when, oninput: (e) => { S.when = e.target.value; } })),
+      h('button', { type: 'button', class: 'btn' + (g ? '' : ' primary') + ' wide', onclick: pick }, g ? 'Choose another file' : 'Choose the file'),
+      g ? h('p', { class: 'banner' }, h('b', null, g.rows.length + ' drinks found. '), g.miss.length ? g.miss.length + ' lines match no drink and are left out: ' + g.miss.join(', ') + '.' : 'Every line matches a drink.') : null,
+      g && g.rows.length ? h('div', { class: 'o-facts' }, g.rows.map((r) => h('div', { class: 'o-fact' }, h('span', { class: 'muted' }, title(r.w)), h('b', null, K.qtyText(r.n) + (r.ml != null ? ' · ' + Math.round(r.ml) + ' ml' : ''))))) : null,
+      g && g.rows.length ? h('button', { type: 'button', class: 'btn primary wide', disabled: S.busy ? true : null, onclick: save }, S.busy ? 'Saving…' : 'Save these ' + g.rows.length + ' counts') : null), { wide: true });
+  };
 })();
