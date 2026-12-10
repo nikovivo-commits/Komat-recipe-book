@@ -53,12 +53,15 @@
     .filter((x) => x.qty > 0).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
   K.givenBars = (list, withCost) => C.bars(list.map((x) => ({ name: x.name, value: x.qty, note: withCost && x.cost ? 'cost ' + K.eur(x.cost, 2) : '',
     tip: [x.name, K.num(x.qty) + ' given', withCost && x.cost ? 'Cost ' + K.eur(x.cost, 2) + ' by Hype’s cost prices' : ''].filter(Boolean) })), { fmt: K.num });
-  /* a line of words for what had no price outside the breakfast hours */
+  /* A line of words for what was given free outside the breakfast hours. Hype also rings up things with no price
+     that nobody was given: the kitchen's course markers, the steps of a tasting menu. Those carry no cost, so only
+     what has a cost is named here. */
   K.giftNote = function (g, money) {
-    const list = K.givenList(g.items);
+    const list = K.givenList(g.items).filter((x) => x.cost > 0), qty = list.reduce((s, x) => s + x.qty, 0);
+    if (!list.length) return null;
     return h('p', { class: 'o-note span' }, K.icon('alert'), h('span', null,
-      h('b', null, g.qty === 1 ? 'One thing was rung up with no price' : K.num(g.qty) + ' things were rung up with no price'),
-      ' outside the breakfast hours' + (g.cost ? ', cost ' + money(g.cost) : '') + ': ' + list.slice(0, 6).map((x) => x.name + (x.qty !== 1 ? ' × ' + K.num(x.qty) : '')).join(', ') + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '') + '. They add nothing to the takings.'));
+      h('b', null, qty === 1 ? 'One thing with a cost was rung up with no price' : K.num(qty) + ' things with a cost were rung up with no price'),
+      ' outside the breakfast hours, cost ' + money(list.reduce((s, x) => s + x.cost, 0)) + ': ' + list.slice(0, 6).map((x) => x.name + (x.qty !== 1 ? ' × ' + K.num(x.qty) : '')).join(', ') + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '') + '. They add nothing to the takings.'));
   };
 
   /* the day in words, to paste into a message */
@@ -165,7 +168,7 @@
           list.length > 8 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.bfAll = !ui.bfAll; K.render(); } }, ui.bfAll ? 'Show the first eight' : 'Show all ' + list.length) : null),
         { head: ['Article', 'Given'].concat(money ? ['Cost'] : []), num: [1, 2], rows: list.map((x) => [x.name, K.num(x.qty)].concat(money ? [K.eur(x.cost, 2)] : [])) }));
     }
-    if (d.x.gift && d.x.gift.qty > 0) grid.append(K.giftNote(d.x.gift, (v) => K.eur(v, 2)));
+    if (d.x.gift && d.x.gift.qty > 0) { const gn = K.giftNote(d.x.gift, (v) => K.eur(v, 2)); if (gn) grid.append(gn); }
 
     /* what came off the bills again (a line with a minus: a void or a return), and who rang it */
     if (d.voids) {

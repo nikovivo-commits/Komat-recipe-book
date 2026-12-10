@@ -275,11 +275,18 @@
     /* no file at all: the restaurant computer reads the lines off its open Hype page (osync.js) */
     if (K.hasStation()) {
       const biz = K.bizDay(), back = (n) => K.ymd(K.addDays(K.parseYmd(biz), -n)), off = K.hypeAsking() ? true : null;
-      const ask = (label, from, to) => h('button', { type: 'button', class: 'btn', disabled: off, onclick: () => K.askHype('sales', from, to) }, label);
+      const hs = K.histState(), run = !!(hs && hs.on);
+      const ask = (label, from, to) => h('button', { type: 'button', class: 'btn', disabled: off || run ? true : null, onclick: () => K.askHype('sales', from, to) }, label);
+      const far = (label, months) => h('button', { type: 'button', class: 'btn', disabled: off || run ? true : null, onclick: () => K.readHistory(months) }, label);
       body.append(h('section', { class: 'o-card' },
         h('div', { class: 'o-card-h' }, h('div', null, h('h2', null, 'Or ask the restaurant computer'), h('p', { class: 'muted' }, 'It reads the lines off its open Hype page and saves them here. A day that is already here is read again.'))),
         h('div', { class: 'btns' }, ask('Today'), ask('Yesterday', back(1), biz), ask('The last 7 days', back(6))),
-        h('p', { class: 'muted o-sync-line', role: 'status' }, K.hypeLine('sales'))));
+        h('p', { class: 'muted o-sync-line', role: 'status' }, K.hypeLine('sales')),
+        /* the years before: read half a month at a time by this page, which has to stay open meanwhile */
+        K.demo ? null : h('div', { class: 'stack' },
+          h('p', { class: 'muted' }, 'The history, for the statistics: read half a month at a time, newest first. What is here already is passed over. It can take half an hour for two years; keep this page open and the screen on.'),
+          h('div', { class: 'btns' }, far('The last 12 months', 12), far('The last 2 years', 24), run ? h('button', { type: 'button', class: 'btn', onclick: K.stopHistory }, 'Stop') : null),
+          hs ? h('p', { class: hs.bad ? 'banner bad' : 'muted o-sync-line', role: 'status' }, K.histLine()) : null)));
     }
     body.append(coverage(last));
   }

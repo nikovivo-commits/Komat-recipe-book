@@ -83,23 +83,28 @@
      between the two hours of Settings (07:00 to 11:00 unless changed) is counted as hotel breakfast, and a line
      with no price at any other hour as given free. Neither adds to the takings; both are kept apart from what was
      sold, so that the breakfast can be set against what the hotel pays. */
-  K.SUMV = 2;   /* the summary of a day as it is made now; an older one is summed again from its lines */
+  K.SUMV = 3;   /* the summary of a day as it is made now; an older one is summed again from its lines */
   K.bfHours = function () { const a = +D.office.bfFrom, b = +D.office.bfTo; return a >= 0 && b > a && b <= 24 && !(a % 1) && !(b % 1) ? [a, b] : [DEF.bfFrom, DEF.bfTo]; };
   K.bfSpan = function () { const x = K.bfHours(), two = (n) => String(n).padStart(2, '0') + ':00'; return two(x[0]) + ' and ' + two(x[1]); };
   K.summarise = function (day, rows) {
     const c = K.cents, ops = {}, bills = {}, items = {}, hours = new Array(24).fill(0), hb = new Array(24).fill(0), pay = {};
     const bfh = K.bfHours(), given = () => ({ n: 0, qty: 0, cost: 0, bills: {}, items: {} }), bf = given(), gift = given();
-    let total = 0, qty = 0, voids = 0, voidSum = 0, cost = 0, hasCost = false;
+    let total = 0, qty = 0, voids = 0, voidSum = 0, cost = 0, hasCost = false, markers = 0;
     rows.forEach((r) => {
       const t = String(r[R.t] || ''), bill = String(r[R.bill] || ''), item = String(r[R.item] || ''), q = +r[R.qty] || 0, sum = +r[R.total] || 0, op = String(r[R.op] || '') || 'No name';
-      total += sum; qty += q;
-      if (sum < 0 || q < 0) { voids++; voidSum += sum; }
       const hr = parseInt(t, 10);
-      if (hr >= 0 && hr < 24) hours[hr] += sum;
       /* rung up with no price; one taken off again carries a minus and takes itself off the count */
-      const nil = sum === 0 && q !== 0;
-      if (nil) {
-        const g = hr >= bfh[0] && hr < bfh[1] ? bf : gift, gi = g.items[item] || (g.items[item] = [0, 0]);
+      const nil = sum === 0 && q !== 0, morning = hr >= bfh[0] && hr < bfh[1];
+      /* A line with no price and no cost outside the breakfast hours is no thing at all: it is the floor telling
+         the kitchen to send the next course (the "fire" marker, the steps of a tasting menu). It stays on its
+         bill and is left out of every count. Told apart by Hype's cost where it came with the lines; the "fire" marker also by its name, at any hour. */
+      const marker = nil && (/\bfire\b|next course/i.test(item) || (!morning && r[R.cost] != null && r[R.cost] !== '' && !(+r[R.cost] > 0)));
+      total += sum;
+      if (!marker) qty += q;
+      if (sum < 0 || q < 0) { voids++; voidSum += sum; }
+      if (hr >= 0 && hr < 24) hours[hr] += sum;
+      if (nil && !marker) {
+        const g = morning ? bf : gift, gi = g.items[item] || (g.items[item] = [0, 0]);
         if (q > 0) { g.n++; g.bills[bill] = 1; }
         g.qty += q; gi[0] += q;
         if (r[R.cost] != null && r[R.cost] !== '') { g.cost += +r[R.cost] || 0; gi[1] += +r[R.cost] || 0; }
@@ -110,6 +115,7 @@
       const o = ops[op] || (ops[op] = { total: 0, bills: {}, lines: 0, qty: 0, drink: 0, voids: 0 });
       o.total += sum; o.bills[bill] = 1; o.lines++;
       if (!nil) o.qty += q;
+      if (marker) { markers++; return; }
       if (K.kindOf(item, r[R.cat]) === 'drink') o.drink += sum;
       if (sum < 0 || q < 0) o.voids++;
       const it = items[item] || (items[item] = [0, 0, String(r[R.cat] || ''), 0]);
@@ -138,7 +144,7 @@
         hours: hours.map(c), hb: hb,
         top: bl.sort((a, b) => b.total - a.total).slice(0, 12).map((b) => [b.id, c(b.total), b.op, b.t, b.n, b.cust, b.table]),
         dear: dear, items: items, pay: pay, cost: hasCost ? c(cost) : null,
-        bf: keep(bf), gift: keep(gift), zb: bl.length - paying, v: K.SUMV,
+        bf: keep(bf), gift: keep(gift), zb: bl.length - paying, mk: markers, v: K.SUMV,
       },
     };
   };

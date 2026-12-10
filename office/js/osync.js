@@ -27,6 +27,7 @@
     delete d.id;
     D.hypeSync = d;
     station();
+    histOn();
   };
   function putSync(patch, quiet) {
     const d = Object.assign({}, D.hypeSync || {}, patch);
@@ -55,6 +56,64 @@
     setTimeout(() => K.refresh(), WAIT + 2000);
     if (K.demo) demoAnswer();
   };
+  /* ---------- the history: many months, read piece by piece ---------- */
+  /* A year or two of sales is too much for one request: the restaurant computer would be turning Hype's pages
+     for longer than a request may take. So the device that asks for the history asks for half a month at a time,
+     newest first, and waits for each answer before the next. A piece that is already in the book is passed over,
+     so a run that was stopped (the page closed, the computer off) picks up where it left off when asked again.
+     It ends by itself where Hype has nothing older: four empty pieces in a row. */
+  const EMPTY = /No sales lines were found|holds no sales lines/;
+  let hist = null, histT = null;
+  K.histState = () => hist;
+  function pieces(months) {
+    const out = [], t = K.parseYmd(K.day(0));
+    for (let m = 0; m < months; m++) {
+      const first = new Date(t.getFullYear(), t.getMonth() - m, 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0), mid = new Date(first.getFullYear(), first.getMonth(), 15);
+      [[new Date(first.getFullYear(), first.getMonth(), 16), last], [first, mid]].forEach((p) => { if (K.ymd(p[0]) <= K.day(0)) out.push({ from: K.ymd(p[0]), to: K.ymd(p[1]) > K.day(0) ? K.day(0) : K.ymd(p[1]) }); });
+    }
+    return out;
+  }
+  const inBook = (p) => { let n = 0, all = 0; for (let d = p.from; d <= p.to; d = shift(d, 1)) { all++; if (D.days[d]) n++; } return n >= Math.min(10, all); };
+  const histEnd = (msg, bad) => { clearInterval(histT); hist = Object.assign({}, hist, { on: false, msg: msg, bad: !!bad, ask: 0 }); K.refresh(true); };
+  function histNext() {
+    if (!hist || !hist.on) return;
+    while (hist.i < hist.list.length && inBook(hist.list[hist.i])) { hist.i++; hist.skipped++; }
+    if (hist.i >= hist.list.length) { histEnd('The history is here: ' + K.num(hist.lines) + ' sales lines read' + (hist.skipped ? ', ' + hist.skipped + ' pieces were here already' : '') + '.'); return; }
+    const p = hist.list[hist.i];
+    K.askHype('sales', p.from, p.to);
+    hist.ask = D.hypeSync.ask;
+    K.refresh(true);
+  }
+  function histOn() {
+    const g = D.hypeSync;
+    if (!hist || !hist.on || !hist.ask || !g || g.ask !== hist.ask) return;
+    if (g.for === g.ask) {
+      hist.ask = 0;
+      if (g.n) { hist.lines += g.n; hist.empty = 0; }
+      else if (EMPTY.test(g.err || '')) { if (++hist.empty >= 4) { histEnd('The history is here: ' + K.num(hist.lines) + ' sales lines read. Hype has nothing older than ' + K.prettyDate(hist.list[Math.max(0, hist.i - 3)].from, { month: 'long', year: 'numeric' }) + '.'); return; } }
+      else { histEnd('The history stopped at ' + K.shortDate(hist.list[hist.i].from) + ': ' + (g.err || 'no answer') + ' Ask again and it goes on from there.', true); return; }
+      hist.i++;
+      setTimeout(histNext, 1500);
+    } else if (!busy(g)) histEnd('The history stopped: the restaurant computer did not answer. Ask again and it goes on from there.', true);
+  }
+  K.readHistory = function (months) {
+    if ((hist && hist.on) || busy(D.hypeSync)) return;
+    /* the days that are in the book already, as far back as the history goes */
+    K.watchDays(months * 31 + 40);
+    hist = { on: true, months: months, list: pieces(months), i: 0, lines: 0, skipped: 0, empty: 0, ask: 0, msg: '' };
+    K.refresh(true);
+    clearInterval(histT);
+    histT = setInterval(histOn, 5000);
+    setTimeout(histNext, 4000);
+  };
+  K.stopHistory = function () { if (hist && hist.on) histEnd('Stopped. ' + K.num(hist.lines) + ' sales lines were read; ask again and it goes on from there.'); };
+  K.histLine = function () {
+    if (!hist) return '';
+    if (!hist.on) return hist.msg;
+    const p = hist.list[Math.min(hist.i, hist.list.length - 1)];
+    return 'Reading the history: ' + K.shortDate(p.from) + ' to ' + K.shortDate(p.to) + ' · piece ' + Math.min(hist.i + 1, hist.list.length) + ' of ' + hist.list.length + ' · ' + K.num(hist.lines) + ' lines so far. Keep this page open; it takes a while.';
+  };
+
   /* what stands beside a Refresh button. `kind` is what that page shows: the sales or the stock. */
   K.hypeLine = function (kind) {
     const g = D.hypeSync;
