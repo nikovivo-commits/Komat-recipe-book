@@ -312,3 +312,9 @@ button.ch-row:hover .ch-name { text-decoration: underline; text-decoration-color
 @media print {
   .tabbar, .top, .o-tbl-btn, .o-foot .btn { display: none !important; }
 }
+
+/* the Sales page in plain words */
+.o-short h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.o-short ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.o-short li { line-height: 1.45; color: var(--soft); }
+.o-short li b { color: var(--ink); font-weight: 600; }

@@ -70,6 +70,45 @@
     });
   }
 
+  /* The stretch in plain words, for whoever would rather read than study charts: how it went, against what came
+     before, what is strong and weak, and what changed. Every sentence is one of the numbers further down the page. */
+  function inShort(P, a, cmp) {
+    const out = [], say = (b, text) => out.push(h('li', null, h('b', null, b + ' '), text));
+    const move = (now, was) => { if (!was) return ''; const d = ((now - was) / was) * 100; return Math.abs(d) < 2 ? 'about the same as' : Math.round(Math.abs(d)) + '% ' + (d > 0 ? 'more than' : 'less than'); };
+    const perDay = a.total / a.days;
+    say('Takings.', K.eur(a.total) + ' in ' + a.days + (a.days === 1 ? ' day' : ' days') + ', about ' + K.eur(perDay) + ' a day.' + (cmp ? ' That is ' + move(perDay, cmp.total / cmp.days) + ' ' + P.before + '.' : ''));
+    if (a.bills) say('Bills.', K.num(a.bills) + ' paying bills, about ' + K.num(a.bills / a.days) + ' a day, each worth ' + K.eur(a.avg) + ' on average.' + (cmp && cmp.avg ? ' The average bill is ' + move(a.avg, cmp.avg) + ' before' + (cmp.bills ? ', the number of bills a day ' + move(a.bills / a.days, cmp.bills / cmp.days) + ' before.' : '.') : ''));
+    const wd = a.wd.map((w, i) => ({ i: i, avg: w.n ? w.total / w.n : 0, n: w.n })).filter((w) => w.n).sort((x, y) => y.avg - x.avg);
+    if (wd.length >= 3) say('Days.', WD[wd[0].i] + ' is the strongest day, about ' + K.eur(wd[0].avg) + '; ' + WD[wd[wd.length - 1].i] + ' the weakest, about ' + K.eur(wd[wd.length - 1].avg) + '.'
+      + (a.best && a.days > 1 ? ' The best single day was ' + K.prettyDate(a.best.day, { weekday: 'long', day: 'numeric', month: 'long' }) + ' with ' + K.eur(a.best.total) + '.' : ''));
+    let hi = 0; a.hours.forEach((v, i) => { if (v > a.hours[hi]) hi = i; });
+    if (a.hours[hi] > 0) say('Hours.', 'Most money is rung up between ' + hi + ':00 and ' + ((hi + 1) % 24) + ':00: ' + Math.round((a.hours[hi] / a.total) * 100) + '% of the takings.');
+    const fd = a.food + a.drink + a.other;
+    if (fd > 0) say('Food and drinks.', 'Food brings ' + Math.round((a.food / fd) * 100) + '% of the money, drinks ' + Math.round((a.drink / fd) * 100) + '%.' + (cmp && cmp.food + cmp.drink > 0 ? ' Before, drinks were ' + Math.round((cmp.drink / (cmp.food + cmp.drink + cmp.other)) * 100) + '%.' : ''));
+    const items = Object.keys(a.items).map((n) => a.items[n]).filter((it) => it.qty > 0);
+    const top = (kind) => items.filter((it) => K.kindOf(it.name, it.cat) === kind).sort((x, y) => y.total - x.total).slice(0, 3);
+    const names = (l) => l.map((it) => it.name + ' (' + K.eur(it.total) + ')').join(', ');
+    if (top('food').length) say('Best-selling food.', names(top('food')) + '.');
+    if (top('drink').length) say('Best-selling drinks.', names(top('drink')) + '.');
+    if (a.ops.length > 1) say('Waiters.', a.ops[0].name + ' rang up the most: ' + K.eur(a.ops[0].total) + ', ' + Math.round((a.ops[0].total / a.total) * 100) + '% of the takings. ' + a.ops.length + ' people rang up sales.');
+    /* what changed: the articles that sell clearly more, or clearly less, a day than before */
+    if (cmp) {
+      const ch = [];
+      const seen = Object.assign({}, cmp.items, a.items);
+      Object.keys(seen).forEach((n) => {
+        const now = a.items[n] ? a.items[n].total / a.days : 0, was = cmp.items[n] ? cmp.items[n].total / cmp.days : 0;
+        if (Math.max(now, was) * Math.min(a.days, cmp.days) >= 50) ch.push({ name: n, d: now - was, was: was, now: now });
+      });
+      const up = ch.filter((x) => x.d > 0 && x.now >= x.was * 1.25).sort((x, y) => y.d - x.d).slice(0, 3), down = ch.filter((x) => x.d < 0 && x.now <= x.was * 0.75).sort((x, y) => x.d - y.d).slice(0, 3);
+      const li = (l) => l.map((x) => x.name + (x.was && x.now ? ' (' + (x.d > 0 ? '+' : '−') + Math.round((Math.abs(x.d) / x.was) * 100) + '%)' : x.now ? ' (new)' : ' (not sold now)')).join(', ');
+      if (up.length) say('Selling more than before.', li(up) + '.');
+      if (down.length) say('Selling less than before.', li(down) + '.');
+    }
+    if (a.bf.qty > 0) say('Hotel breakfast.', K.things(a.bf.qty) + ' given on ' + a.bf.days + (a.bf.days === 1 ? ' day' : ' days') + (a.bf.hasCost && a.bf.cost ? ', which cost about ' + K.eur(a.bf.cost) + '.' : '.') + ' It is not in the takings: the hotel pays it at the end of the month.');
+    if (a.voids) say('Taken off bills.', K.num(a.voids) + ' lines, worth ' + K.eur(Math.abs(a.voidSum)) + '.');
+    return h('section', { class: 'o-card o-short' }, h('h2', null, 'In short'), h('ul', null, out));
+  }
+
   K.V.sales = function () {
     const body = h('div', { class: 'wrap page o-page' });
     const P = K.periodOf(ui.period);
@@ -87,6 +126,7 @@
     const span = dayCount(P.from, P.to), cmp = b.days >= Math.min(3, a.days) ? b : null;
     /* days are compared like with like: the average day against the average day, when the two stretches hold a different number of days */
     const perDay = a.total / a.days, perDayB = cmp ? cmp.total / cmp.days : 0;
+    body.append(inShort(P, a, cmp));
     body.append(h('div', { class: 'o-tiles' },
       C.tile('Takings', K.eur(a.total), cmp && cmp.days === a.days ? C.versus(a.total, cmp.total, 'on ' + P.before) : null, K.eur(K.net(a.total)) + ' without VAT'),
       C.tile('An average day', K.eur(perDay), cmp ? C.versus(perDay, perDayB, 'on ' + P.before) : null),
