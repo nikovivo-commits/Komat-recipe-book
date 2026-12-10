@@ -19,11 +19,11 @@ async function run() {
 /* Asked by the back office's page: reload the open Hype tab so its lists are fresh, and tell it to read them
    (hype.js does the reading). That takes minutes, longer than Chrome lets this go-between wait for one answer, so
    the Hype tab is only told to start. It sends word as it goes and when it is done, and each of those messages is
-   passed on to the back office's page. Hype's address is the one manifest.json names for hype.js. */
+   passed on to the back office's page. Hype's address is the one manifest.json names for hype.js: Hype's own
+   servers, whichever of them the restaurant's is. */
 const scriptsFor = (file) => ((chrome.runtime.getManifest().content_scripts || []).find((c) => (c.js || []).includes(file)) || {}).matches || [];
 const HYPE = scriptsFor('hype.js'), BOOKS = scriptsFor('app.js');
 async function startHype(msg) {
-  if (HYPE.some((m) => /hype\.invalid/.test(m))) return { error: 'The Komat station extension on the restaurant computer has not been given Hype’s address yet.' };
   const tabs = await chrome.tabs.query({ url: HYPE });
   if (!tabs.length) return { error: 'No Hype tab is open on the restaurant computer.' };
   const tab = tabs.find((t) => /back-office/.test(t.url || '')) || tabs[0];
@@ -49,4 +49,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (msg.type === 'hype-progress' || msg.type === 'hype-done') toBooks(msg);
+  /* the Hype tab asks for a pause: this go-between keeps the time, because Chrome slows the clocks of a tab
+     nobody is looking at */
+  if (msg.type === 'hype-wait') { setTimeout(() => reply(true), Math.max(0, Math.min(+msg.ms || 0, 20000))); return true; }
 });

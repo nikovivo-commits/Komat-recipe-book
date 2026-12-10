@@ -14,35 +14,62 @@ book's page in the next tab. It does nothing unless a manager presses Refresh.
 The packed copy people install is `floor/station/komat-station.zip` (the same files in a folder called
 `komat-station`); `floor/station/index.html` is the set-up page.
 
-## Hype: what is done and what is not
+## Hype: what the reading rests on
 
-The reading of Hype was written without sight of Hype, and tried only against a made-up stand-in. Three things
-have to be put right on the real pages before Refresh in the back office works:
+Hype's pages were looked at by hand on 10 December 2026 and described in words; `hype.js` was written from that
+description and tried against a stand-in built from it. It has not been run against Hype itself yet, so the first
+Refresh on a computer signed in to Hype is its real test. What the description says, and the reader relies on:
 
-1. **Hype's address.** `manifest.json` names `http://hype.invalid/*` in three places. Replace it with the address
-   of Hype's back office as the address bar shows it, ending in `/*`.
-2. **The page that lists the sales lines.** `PAGES.sales.hash` at the top of `hype.js` is empty. Until it is
-   filled in, a request for the sales is answered with a plain reason and nothing is saved.
-3. **The days of that report.** `setDays(from, to)` in `hype.js` does nothing yet: the report is read as it stands.
+- **Hype's address.** `manifest.json` names `http://*.athype.net/*`: Hype's own servers, on any port. The
+  restaurant's own server is not named anywhere in this project.
+- **The sales lines** are the report Информация > "Детайлни данни за продажби"
+  (`#/back-office/information-section/reports/table-account-elements-detailed`): one row for every article sold,
+  newest first, fifty to a screen. It opens on the current month.
+- **Its days** are two text boxes, "Период от" and "Период до", holding `DD.MM.YYYY HH:MM`. Typing a whole date
+  and time into one makes the list load again by itself about two seconds later. The reader types the days asked
+  for, waits for the list to load again, and checks every row it reads against those days.
+- **The products** are the Products page (`#/back-office/products-section/products`), twenty to a screen.
+- **Under both lists** sits the same group: a counter such as `1 - 50 от 125` and the buttons "Назад" and
+  "Напред", each switched off at its end of the list.
 
-These can be worked out on any computer whose Chrome is signed in to Hype: load this folder there as an unpacked
-extension, open the back office, switch on "The restaurant computer" in its Settings for the time of the trial, and
-press Refresh in that same browser. Switch it off again afterwards. The restaurant's own computer only ever needs
-the finished folder.
+The lists are found by Angular Material's names where the page has them (`mat-row`, `.mat-paginator-range-label`)
+and otherwise by what the page says about itself: table rows and cells, the buttons' names, the counter's
+wording, the boxes' names. Those names are at the top of `hype.js` (`PAGES`, `BOX`, `NAMES`).
 
-The stock page is the Products page (`#/back-office/products-section/products`), read screen by screen through
-its own "next page" button. Whether that works on the real page as it did on the stand-in has to be seen once.
+To try a change, load this folder as an unpacked extension on any computer whose Chrome is signed in to Hype, open
+the back office, switch on "The restaurant computer" in its Settings for the time of the trial, and press Refresh
+in that same browser. Switch it off again afterwards. The restaurant's own computer only ever needs the finished
+folder. When a reading fails, the phone says why, and "What the last refresh saw" in that Settings box lists the
+headings and counts.
 
-Rules the reading keeps, and any change to it should keep: read-only; only the page's own buttons, at the pace a
-page loads; no password is typed and no sign-in is attempted; no request is sent to Hype other than the ones the
-page itself makes; half a list is refused, not saved. Hype's terms of use speak against automated reading of its
-software. Whether reading the restaurant's own numbers this way is acceptable is for the restaurant to settle
-with Hype.
+Rules the reading keeps, and any change to it should keep: read-only; only a list's own page buttons and the
+report's two date boxes, at the pace a page loads; no password is typed and no sign-in is attempted; no request is
+sent to Hype other than the ones the page itself makes; half a list, or a list showing other days than the ones
+asked for, is refused, not saved. Hype's terms of use speak against automated reading of its software. Whether
+reading the restaurant's own numbers this way is acceptable is for the restaurant to settle with Hype.
 
 ## What the back office needs
 
 **Sales: one row for every article sold** (a line of a bill), not totals. The first row is the headings. Hype's
-own Bulgarian headings are understood; where the reader builds the rows itself, these plain names are the safest:
+own headings are understood as they stand, on the screen and in the report's CSV:
+
+| Hype's heading | read as |
+|---|---|
+| Дата и час | the date and the time |
+| Артикул (Рецепта in the CSV) | the article |
+| Количество (`1 бр.`, `5.100 бр.` is 5.1) | the quantity |
+| Меню категория | the group: it tells food from drinks |
+| Продажна цена с ДДС | **the sum of the line**, quantity times price, not the price of one |
+| Продажна цена без ДДС | not used |
+| Себестойност | the cost of the line |
+| Оператор | the waiter |
+| Номер на сметка | the bill |
+| Клиент | the customer |
+| Работно място, Валута | not used |
+
+The report has no table and no way of paying in it, so the back office shows neither for days read from it. The
+CSV's first line (the period) is passed over. Where a reader builds the rows itself, these plain names are the
+safest:
 
 | heading | what | needed |
 |---|---|---|

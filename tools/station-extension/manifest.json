@@ -1,16 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Komat station",
-  "version": "1.1",
+  "version": "1.2",
   "description": "On the restaurant's computer: when a manager presses Refresh in a Komat book, reads the reservations off the open Reservation.Tools page, or the sales and the stock off the open Hype back office page, and hands them to the book. It does nothing unless asked.",
   "permissions": ["tabs"],
-  "host_permissions": ["https://*.reservation.tools/*", "https://nikovivo-commits.github.io/*", "http://hype.invalid/*"],
+  "host_permissions": ["https://*.reservation.tools/*", "https://nikovivo-commits.github.io/*", "http://*.athype.net/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://*.reservation.tools/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" },
     { "matches": ["https://*.reservation.tools/*"], "js": ["tool.js"], "run_at": "document_start" },
-    { "matches": ["http://hype.invalid/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" },
-    { "matches": ["http://hype.invalid/*"], "js": ["hype.js"], "run_at": "document_start" },
+    { "matches": ["http://*.athype.net/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["http://*.athype.net/*"], "js": ["hype.js"], "run_at": "document_start" },
     { "matches": ["https://nikovivo-commits.github.io/Komat-recipe-book/floor/*", "https://nikovivo-commits.github.io/Komat-recipe-book/office/*", "http://localhost/*"], "js": ["app.js"], "run_at": "document_idle" }
   ]
 }

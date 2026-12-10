@@ -113,14 +113,19 @@
     ['qty', 'Quantity', rx('кол|к-во|qty|quant|' + B + 'брой')],
     ['price', 'Price of one', /цена|price/i],
     ['total', 'Sum of the line', /сума|стойност|общо|total|amount|оборот|value/i],
-    ['item', 'Article', rx('артикул|наименование|продукт|стока|item|article|product|name|' + B + 'име')],
+    ['item', 'Article', rx('артикул|наименование|продукт|стока|рецепт|item|article|product|recipe|name|' + B + 'име')],
   ];
   /* the order they are shown in */
   const SHOWN = ['date', 'time', 'bill', 'item', 'qty', 'price', 'total', 'op', 'table', 'cust', 'cat', 'pay', 'cost'];
   const LABEL = {}; ROLES.forEach((r) => { LABEL[r[0]] = r[1]; });
-  const NOT_GROSS = /без|ддс|vat|net|отстъп|discount/i;
+  /* a column of sums the guest did not pay: without the VAT, the VAT alone, a discount. "с ДДС" is with it. */
+  const WITH_VAT = rx(B + '(?:с|със|with|incl\\w*|вкл\\w*)\\.?\\s*\\(?\\s*(?:ддс|vat)');
+  const notGross = (c) => /без|excl|нето|\bnet\b|отстъп|discount/i.test(c) || (/ддс|vat/i.test(c) && !WITH_VAT.test(c));
   /* "Total price", "Обща цена": the sum of the line, not the price of one */
   const TOTALISH = /total|amount|sum|сума|стойност|общ/i;
+  /* Hype's "Детайлни данни за продажби" has no column called a sum. Its "Продажна цена с ДДС" is what the line
+     came to, quantity times price, not the price of one (looked up in Hype, 10 Dec 2026). */
+  const SALE_PRICE = /продажна\s+цена/i;
   function detect(rows) {
     let hi = 0, best = 0;
     rows.slice(0, 25).forEach((r, i) => { const n = r.filter((c) => c && c.length < 40 && ROLES.some((x) => x[2].test(c))).length; if (n > best) { best = n; hi = i; } });
@@ -129,10 +134,12 @@
       const hits = head.map((c, i) => i).filter((i) => !used[i] && head[i] && role[2].test(head[i]) && !(role[0] === 'price' && TOTALISH.test(head[i])));
       if (!hits.length) return;
       /* two columns of sums: the one with the VAT in it, which is what the guest paid */
-      const pick = (role[0] === 'total' || role[0] === 'price') ? hits.find((i) => !NOT_GROSS.test(head[i])) : null;
+      const pick = (role[0] === 'total' || role[0] === 'price') ? hits.find((i) => !notGross(head[i])) : null;
       const i = pick != null ? pick : hits[0];
       map[role[0]] = i; used[i] = 1;
     });
+    /* a sale price and no sum beside it: the sale price is the sum (see SALE_PRICE) */
+    if (map.total == null && map.price != null && SALE_PRICE.test(head[map.price])) { map.total = map.price; delete map.price; }
     return { hi: hi, head: head, map: map, sig: head.join('|').toLowerCase() };
   }
 
@@ -141,7 +148,7 @@
     const s = String(ds == null ? '' : ds).trim();
     let m, y = 0, mo = 0, d = 0, hh = null, mi = null;
     if ((m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2}))?/))) { y = +m[1]; mo = +m[2]; d = +m[3]; if (m[4] != null) { hh = +m[4]; mi = +m[5]; } }
-    else if ((m = s.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})(?:\D+?(\d{1,2}):(\d{2}))?/))) {
+    else if ((m = s.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?:\D*?(\d{1,2}):(\d{2}))?/))) {
       d = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000;
       /* 12/25/2026 can only be month first */
       if (mo > 12 && d <= 12) { const x = d; d = mo; mo = x; }
