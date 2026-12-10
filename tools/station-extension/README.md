@@ -35,6 +35,9 @@ relies on:
 - **Under both lists** sits the same group: a counter such as `1 - 50 от 125` and the buttons "Назад" and
   "Напред", each switched off at its end of the list.
 
+- **Whose day a line is.** The report chooses bills by when they were closed and shows each line by when it was
+  rung up, so a list for some days can hold lines of an earlier day (a bill opened the evening before). Version
+  1.4 takes those as part of the list; 1.3 stopped there.
 - **Which Hype tab.** Hype may be open in several tabs, and a tab that is loaded afresh loses what somebody was
   typing in it. So the station keeps to one tab: the one it read last time, to begin with the one opened first.
   That tab shows a small mark in its corner, "Komat station reads this tab", with a button "Not this tab" that

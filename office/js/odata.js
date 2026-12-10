@@ -255,7 +255,14 @@
     for (const c of cals) {
       const fresh = byCal[c].slice().sort((a, b) => String(a[0]).localeCompare(String(b[0])));
       const lo = String(fresh[0][0]), hi = String(fresh[fresh.length - 1][0]);
-      const old = (await calRows(c)).filter((r) => String(r[0]) < lo || String(r[0]) > hi);
+      /* What the new lines take the place of. Where the lines carry Hype's bill numbers, a bill is replaced as a
+         whole and every other bill of the day is kept: Hype lists a bill under the day it was closed, so the
+         lines of one day can arrive in two readings (most with their own day, a bill closed after midnight or
+         days later with a later one), and neither may wipe the other. Lines without bill numbers are replaced
+         for the hours the new ones cover, as a file of one evening always was. */
+      const numbered = fresh.every((r) => /^\d+$/.test(String(r[1]))), mine = {};
+      fresh.forEach((r) => { mine[String(r[1])] = 1; });
+      const old = (await calRows(c)).filter((r) => (numbered ? !mine[String(r[1])] : String(r[0]) < lo || String(r[0]) > hi));
       merged[c] = old.concat(fresh).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
       await K.db.doc('hypesales/' + c).set({ day: c, at: Date.now(), by: K.myName(), n: merged[c].length, json: JSON.stringify(merged[c]) });
       touched[c] = 1; touched[prevDay(c)] = 1;
@@ -298,10 +305,12 @@
     if (upgraded || K.demo || !D.daysLoaded || !D.officeLoaded || !K.canEdit()) return;
     if (!Object.keys(D.days).some((k) => D.days[k].x.v < K.SUMV)) return;
     upgraded = true;
-    let tried = 0;
-    try { tried = +localStorage.getItem('officeSumV') || 0; } catch (e) { /* no storage: once a visit then */ }
-    if (tried >= K.SUMV) return;
-    K.rebuildDays().then(() => { try { localStorage.setItem('officeSumV', String(K.SUMV)); } catch (e) { /* as above */ } K.refresh(true); }, () => { /* no connection: the next visit tries again */ });
+    /* at most once a day on a device: an old page left open somewhere may still save a day the old way */
+    const mark = K.SUMV + ':' + K.day(0);
+    let tried = '';
+    try { tried = localStorage.getItem('officeSumV') || ''; } catch (e) { /* no storage: once a visit then */ }
+    if (tried === mark) return;
+    K.rebuildDays().then(() => { try { localStorage.setItem('officeSumV', mark); } catch (e) { /* as above */ } K.refresh(true); }, () => { /* no connection: the next visit tries again */ });
   };
   K.deleteDay = async function (ds) {
     /* the business day's lines sit in two calendar days: each keeps what belongs to its other business day */

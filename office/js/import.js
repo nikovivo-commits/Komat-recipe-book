@@ -167,6 +167,11 @@
   /* ---------- the file's rows as sales lines ---------- */
   const num = (v) => K.hypeTest.num(v);
   const SUMROW = /^(общо|всичко|итог|total|sum|сума)(?![а-яёa-z])/i;
+  /* Bulgaria changed from the lev to the euro on 1 January 2026, at 1.95583 leva for a euro. Hype lists what was
+     sold before that day in leva and says so nowhere in its export, so the office turns it into euro here: a sum
+     written in leva, or one with no currency written on it and a date before 2026. */
+  const LEV = 1.95583;
+  const inLeva = (text, day) => /лв|лев|bgn/i.test(text) || (!/€|eur/i.test(text) && day < '2026-01-01');
   /* -> {lines: [{day, row}], skipped, noDate} */
   function toLines(f, fallbackDay) {
     const c = f.map, cell = (r, k) => (c[k] != null && c[k] >= 0 ? String(r[c[k]] == null ? '' : r[c[k]]).trim() : '');
@@ -180,8 +185,10 @@
       if (!day) { noDate++; return; }
       const q = cell(r, 'qty') === '' ? 1 : num(cell(r, 'qty'));
       const price = num(cell(r, 'price')), tot = num(cell(r, 'total'));
-      const sum = tot != null ? tot : price != null ? price * (q == null ? 1 : q) : 0;
-      const cost = c.cost != null && c.cost >= 0 ? num(cell(r, 'cost')) : null;
+      let sum = tot != null ? tot : price != null ? price * (q == null ? 1 : q) : 0;
+      let cost = c.cost != null && c.cost >= 0 ? num(cell(r, 'cost')) : null;
+      if (inLeva(cell(r, tot != null ? 'total' : 'price'), day)) sum /= LEV;
+      if (cost != null && inLeva(cell(r, 'cost'), day)) cost /= LEV;
       const bill = cell(r, 'bill') || (cell(r, 'op') + ' ' + (w.t || '')).trim() || 'no number';
       const row = [w.t, bill, item, K.cents(q == null ? 1 : q), K.cents(sum), cell(r, 'op'), cell(r, 'cust'), cell(r, 'cat'), cell(r, 'table'), cell(r, 'pay')];
       if (cost != null) row.push(K.cents(cost));
