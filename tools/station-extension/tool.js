@@ -36,11 +36,17 @@
     if (!best || best.score < 4) return { rows: [], diag: diag };
     /* the tool loads the day in several lists (approved, new, finished): every list shaped like the best one
        is taken, and a booking that sits in two of them is taken once */
+    try { return together(found, best, diag); }
+    catch (e) { diag.push('Putting the lists together failed (' + (e && e.message) + '): only the best list was taken'); return { rows: best.rows.slice(0, 5000), diag: diag }; }
+  }
+  function together(found, best, diag) {
     const like = (f) => f.score >= 4 && f.keys.filter((k) => best.keys.includes(k)).length >= Math.min(f.keys.length, best.keys.length) * 0.7;
     const rows = [], seen = {};
-    found.filter(like).forEach((f) => f.rows.forEach((r) => { const k = r.id != null ? 'id' + r.id : JSON.stringify(r); if (seen[k]) return; seen[k] = true; rows.push(r); }));
-    diag.push('Lists put together: ' + found.filter(like).length + ', rows: ' + rows.length);
-    return { rows: rows, diag: diag, whole: true };
+    const lists = found.filter(like);
+    /* the newest answer first, so a booking the page asked for twice is taken as it stands now */
+    lists.sort((a, b) => b.at - a.at).forEach((f) => f.rows.forEach((r) => { if (rows.length >= 5000) return; const k = r.id != null ? 'id' + r.id : JSON.stringify(r); if (seen[k]) return; seen[k] = true; rows.push(r); }));
+    diag.push('Lists put together: ' + lists.length + ', rows: ' + rows.length);
+    return { rows: rows, diag: diag, whole: rows.length < 5000 };
   }
   /* no data answers kept: read a table off the page itself */
   function fromTable() {
@@ -52,7 +58,10 @@
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (!msg || msg.type !== 'collect') return;
     const id = String(Date.now());
-    const done = (list) => { window.removeEventListener('message', on); clearTimeout(t);
+    let said = false;
+    const done = (list) => { if (said) return; said = true; window.removeEventListener('message', on); clearTimeout(t);
+      try { answer(list); } catch (e) { try { reply({ rows: [], error: 'The reservation tool page was read, but sorting it failed: ' + (e && e.message), diag: ['Data answers kept: ' + (list || []).length + ', letters: ' + (list || []).reduce((n, c) => n + ((c && c.text) || '').length, 0)] }); } catch (x) { /* the asker is gone */ } } };
+    const answer = (list) => {
       const r = pick(list || []);
       if (!r.rows.length) { const rows = fromTable(); if (rows.length) { r.rows = rows; r.diag.push('Read from a table on the page: ' + Object.keys(rows[0]).join(', ')); } }
       if (/login|signin|sign-in|auth/i.test(location.pathname)) r.error = 'The reservation tool is asking to sign in on the restaurant computer.';
