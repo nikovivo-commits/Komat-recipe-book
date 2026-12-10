@@ -85,8 +85,8 @@
   const statusOf = (s, unknown) => { s = String(s || '').trim(); if (!s) return 'ok';
     if (/no.?show|не се яви|не е дош|неявя/i.test(s)) return 'ns';
     if (/cancel|отказ|анулир|отмен|declin|reject/i.test(s)) return 'cx';
-    if (/seat|finish|complet|arriv|visited|done|настан|приключ/i.test(s)) return 'ok';
-    if (!/одобр|потвърд|confirm|new|pending|wait|чака|списък|book|request/i.test(s) && unknown && !unknown.includes(s)) unknown.push(s);
+    if (/seat|finish|complet|arriv|visited|done|closed|ended|depart|paid|checked|настан|приключ|завърш/i.test(s)) return 'ok';
+    if (!/одобр|потвърд|confirm|approv|accept|new|нов|pending|wait|чака|списък|book|request/i.test(s) && unknown && !unknown.includes(s)) unknown.push(s);
     return 'bk'; };
   const short = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, KEEP_NOTE);
   /* the file as reservations: { rid, key, name, email, phone, d, t, p, tb, a, s, nt, in, o, tg } */
@@ -111,7 +111,7 @@
       const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
       const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 200);
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
-        s: statusOf(g(r, 'status'), unknown), nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
+        s: statusOf(g(r, 'status'), unknown), sd: g(r, 'status') && statusOf(g(r, 'status'), []) === 'ok' ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
     return { list: list, missing: [], unknown: unknown.slice(0, 8) };
   };
@@ -162,6 +162,9 @@
       const g = pack[p][gid];
       (g.v || []).forEach((v) => {
         if (v.d !== date || v.s === 'cx') return;
+        /* today's briefing is for who is still to come: a table the tool has as seated or finished, or as a
+           no-show, is off it */
+        if (date === today && (v.sd || v.s === 'ns')) return;
         const past = came(g, v.d < today ? v.d : today).sort((a, b) => b.d.localeCompare(a.d));
         list.push({ gid: gid, rid: v.r, top: top.has(gid), mk: marksOf(g), name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
           n: past.length, last: past.length ? past[0].d : '', first: past.length ? past[past.length - 1].d : '', ns: (g.v || []).filter((x) => x.s === 'ns').length,
@@ -173,7 +176,7 @@
     return { date: date, list: list, updated: Date.now() };
   }
   /* bring a file in: merge by reservation, rewrite the packs that changed and the briefings from yesterday on */
-  K.importReservations = function (list, say) {
+  K.importReservations = function (list, say, whole) {
     say = say || (() => {});
     return K.loadGuests(true).then((pack) => {
       crownMemo.delete(pack);
@@ -193,12 +196,24 @@
         (owner[r.rid] || []).forEach((old) => { if (old === gid) return; const op = packOf(old), og = pack[op][old]; if (!og) return;
           og.v = (og.v || []).filter((x) => x.r !== r.rid); dirty[op] = true; if (!og.v.length) delete pack[op][old]; });
         owner[r.rid] = [gid];
-        const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, nt: r.nt, in: r.in, o: r.o };
+        const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, sd: r.sd, nt: r.nt, in: r.in, o: r.o };
         Object.keys(v).forEach((k) => { if (v[k] === '' || v[k] === 0) delete v[k]; }); v.r = r.rid; v.d = r.d; v.s = r.s;
         const i = g.v.findIndex((x) => x.r === r.rid);
         if (i >= 0) g.v[i] = v; else g.v.push(v);
         dirty[pid] = true;
       });
+      /* a Refresh reads the reservation tool's page as it stands, and the tool drops a cancelled booking from
+         it. So for today and the coming days the page shows, a booking the book still waits for that the page
+         no longer has is cancelled. If it turns up on the page again, the next Refresh brings it back. */
+      if (whole) {
+        const seen = {}, days = {}, today = K.day(0);
+        list.forEach((r) => { seen[r.rid] = true; if (r.d >= today) days[r.d] = (days[r.d] || 0) + 1; });
+        const lost = {};
+        Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => (pack[p][id].v || []).forEach((v) => {
+          if (days[v.d] && v.s === 'bk' && !seen[v.r]) (lost[v.d] = lost[v.d] || []).push({ v: v, p: p }); })));
+        /* a day that would lose more bookings than the page has for it looks like half a reading: left alone */
+        Object.keys(lost).forEach((d) => { if (lost[d].length > days[d]) return; lost[d].forEach((x) => { x.v.s = 'cx'; x.v.gone = 1; dirty[x.p] = true; }); });
+      }
       crownMemo.delete(pack);
       const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
       if (big) return Promise.reject(new Error('too-big'));
@@ -311,7 +326,12 @@
     const d = K.day(0); if (watching === d || !K.db) return; watching = d;
     try { if (stop) stop(); stop = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.guestDay = (s.exists !== false && s.data && s.data()) || null; D.guestDenied = false; K.refresh(); }, () => { D.guestDenied = true; K.refresh(); }); } catch (e) { /* no database yet */ }
   }
-  const tonight = () => { watch(); watchSync(); const doc = D.guestDay && D.guestDay.date === K.day(0) ? D.guestDay : null; return doc || (K.demo ? demoDay() : null); };
+  /* the briefing is for who is still to come: a table booked more than three hours ago has come and gone, or never came */
+  const LATE = 180;
+  const tonight = () => { watch(); watchSync(); const doc = D.guestDay && D.guestDay.date === K.day(0) ? D.guestDay : null;
+    if (!doc) return K.demo ? demoDay() : null;
+    const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
+    return Object.assign({}, doc, { list: (doc.list || []).filter((r) => { const m = mins(r.t); return m == null || m > at - LATE; }) }); };
   K.guestsTonight = tonight;
   const nice = (ds) => K.prettyDate(ds, { day: 'numeric', month: 'short', year: ds.slice(0, 4) === K.day(0).slice(0, 4) ? undefined : 'numeric' });
   const visitLine = (r) => (r.n ? 'Visit no. ' + (r.n + 1) + ' · last here ' + nice(r.last) : 'First visit');
@@ -334,18 +354,18 @@
   /* the card on Tonight: the numbers, then the guests worth a word before service */
   K.guestBrief = function () {
     const doc = tonight();
-    if (!doc) return K.canEdit() ? h('button', { type: 'button', class: 'to-card to-link', onclick: () => K.go('guests') }, K.icon('team'),
+    if (!doc) return K.canEdit() ? h('button', { type: 'button', class: 'to-card to-link', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, K.icon('team'),
       h('span', { class: 'to-txt' }, h('b', null, 'Guests tonight'), h('span', { class: 'muted' }, D.guestDenied ? 'Not readable yet: the new database rules are not published.' : 'Bring in the reservations to see who is coming.')), K.icon('next')) : null;
     const list = doc.list || [], covers = list.reduce((a, r) => a + (r.p || 0), 0);
     const back = list.filter((r) => r.n), key = list.filter((r) => r.n >= 2 || r.top || (r.mk || []).length || r.p >= 6 || special(r) || allergy(r) || r.in).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
     return h('section', { class: 'to-card to-guests' },
-      h('div', { class: 'to-h' }, K.icon('team'), h('h2', null, 'Guests tonight'), h('button', { type: 'button', class: 'to-see', onclick: () => K.go('guests') }, 'See all ' + list.length)),
+      h('div', { class: 'to-h' }, K.icon('team'), h('h2', null, 'Guests tonight'), h('button', { type: 'button', class: 'to-see', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, 'See all ' + list.length)),
       list.length ? h('div', { class: 'gst-nums' },
         h('span', null, h('b', { class: 'mono' }, String(list.length)), 'reservations'), h('span', null, h('b', { class: 'mono' }, String(covers)), 'guests'),
         h('span', null, h('b', { class: 'mono' }, String(back.length)), 'returning'), h('span', null, h('b', { class: 'mono' }, String(list.length - back.length)), 'new'))
         : h('p', { class: 'to-fine' }, 'No reservations for tonight yet.'),
       key.length ? h('div', { class: 'gst-list' }, key.slice(0, 6).map((r) => guestRow(r, false))) : null,
-      key.length > 6 ? h('button', { type: 'button', class: 'to-more', onclick: () => K.go('guests') }, 'See all ' + list.length + ' reservations') : null,
+      key.length > 6 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, 'See all ' + list.length + ' reservations') : null,
       K.canEdit() && D.guestSync && D.guestSync.station ? h('div', { class: 'gst-sync' }, refreshBtn('btn small'), h('span', { class: 'muted' }, syncLine())) : null,
       h('p', { class: 'hint gst-age' }, 'Reservations as of ' + new Date(doc.updated || Date.now()).toLocaleString(K.locale || 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
   };
@@ -481,7 +501,10 @@
   function syncLine() {
     const g = D.guestSync; if (!g) return '';
     if (!g.station) return 'No restaurant computer is set up yet.';
-    if (g.ask && g.ask > (g.done || 0)) return Date.now() - g.ask < 90000 ? 'Asking the restaurant computer…' : 'The restaurant computer did not answer. Is it on, with Chrome open?';
+    if (g.ask && g.ask > (g.done || 0)) return Date.now() - g.ask < 90000 ? 'Asking the restaurant computer…'
+      : g.saving && g.saving >= g.ask ? 'The restaurant computer read the page and is still saving. Give it a few minutes.'
+        : Date.now() - (g.station || 0) > 12 * 60000 ? 'The restaurant computer is not listening: it last checked in at ' + clock(g.station) + '. Open this app on it, signed in, and keep the tab open.'
+          : 'The restaurant computer is on but did not answer. Reload the Komat tab on it.';
     if (g.err) return 'The last refresh failed: ' + g.err;
     return g.done ? 'Refreshed at ' + clock(g.done) + ' · ' + (g.n || 0) + ' reservations read' : 'The restaurant computer is ready.';
   }
@@ -502,12 +525,21 @@
   function fromStation(d) {
     const id = d.id, diag = d.diag || [];
     if (!working || id !== working) return;
+    try { fromStation2(d, id, diag); } catch (e) { finish(id, 0, 'Reading failed: ' + ((e && e.message) || 'unknown'), diag); }
+  }
+  function fromStation2(d, id, diag) {
+    /* what the page calls its statuses, and how many of each: words of the tool, nothing about a guest */
+    try { const cnt = {}; (d.rows || []).forEach((r) => Object.keys(r).forEach((k) => { if (/status|state/i.test(k) && String(r[k]).length < 40) { const x = k + '=' + r[k]; cnt[x] = (cnt[x] || 0) + 1; } }));
+      diag = ['Statuses on the page: ' + Object.keys(cnt).slice(0, 30).map((x) => x + ' ×' + cnt[x]).join(' | ')].concat(diag); } catch (e) { /* only a note */ }
     if (!Array.isArray(d.rows) || !d.rows.length) { finish(id, 0, d.error || 'No reservations were found on the reservation tool page.', diag); return; }
     const P = K.parseReservations(K.rowsToCsv(d.rows.slice(0, 50000)));
     if (P.missing.length) { finish(id, 0, 'The page was read, but no ' + P.missing.join(' or ') + ' was found in it.', diag); return; }
     if (!P.list.length) { finish(id, 0, 'The page was read, but it holds no reservations with a date and a guest.', diag); return; }
     clearTimeout(giveUp);
-    K.importReservations(P.list).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
+    /* saving can take minutes when the page holds a lot: say so, and give up loudly rather than silently */
+    putSync({ saving: Date.now() });
+    giveUp = setTimeout(() => finish(id, 0, 'Saving ' + P.list.length + ' reservations took too long.', diag), 8 * 60000);
+    K.importReservations(P.list, null, !!d.whole).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
   }
   function stationBox() {
     const g = D.guestSync || {}, on = isStation();
