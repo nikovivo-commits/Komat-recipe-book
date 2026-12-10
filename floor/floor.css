@@ -1165,3 +1165,7 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .cs-ot td.cs-box { width: 24mm; }
 .cs-yn { width: 46mm; white-space: nowrap; text-align: center; font-size: 8pt; }
 .cs-yn span + span { margin-left: 10pt; }
+
+/* a guest who has ordered an expensive bottle: a small wine bottle */
+.gst-mark.m-wine { display: inline-block; width: .9em; height: 1.25em; vertical-align: -0.25em; background: #C2415E; -webkit-mask: var(--bottle) center / contain no-repeat; mask: var(--bottle) center / contain no-repeat;
+  --bottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 26'%3E%3Cpath d='M3.6 0h2.8v7.2c0 1.4 2.6 2.4 2.6 5.3V24a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V12.5c0-2.9 2.6-3.9 2.6-5.3z'/%3E%3C/svg%3E"); }

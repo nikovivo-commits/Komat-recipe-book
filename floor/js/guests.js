@@ -146,11 +146,14 @@
   const crown = () => h('span', { class: 'gst-crown', title: 'A regular: more than 5 visits', role: 'img', 'aria-label': 'A regular: more than 5 visits' }, '👑');
   /* three more marks, read off the visits a guest has made: held an event with us (a table of 15 or more),
      ordered the tasting menu, ordered caviar (the last two from the till's bills) */
-  const MARKS = { event: ['🎉', 'Event host', 'Held an event with us: 15 or more guests'], tasting: ['🍽️', 'Tasting menu', 'Has ordered the tasting menu'], caviar: ['', 'Caviar', 'Has ordered caviar'] };
+  const MARKS = { event: ['🎉', 'Event host', 'Held an event with us: 15 or more guests'], tasting: ['🍽️', 'Tasting menu', 'Has ordered the tasting menu'], caviar: ['', 'Caviar', 'Has ordered caviar'], wine: ['', 'Fine wine', 'Has ordered an expensive bottle: offer one again'] };
   const TASTING = /дегустац|tasting/i, CAVIAR = /хайвер|caviar/i;
+  /* an expensive bottle: one thing on the bill at this price or more (in euro) that is not the tasting menu or caviar */
+  const WINE_OVER = 60, LEV = 1.95583;
+  const fine = (i) => (i.p || 0) >= WINE_OVER && !TASTING.test(i.n) && !CAVIAR.test(i.n);
   function marksOf(g) {
     const vs = came(g, K.day(0)), items = (re) => vs.some((v) => ((v.b && v.b.it) || []).some((i) => re.test(i.n)));
-    return [vs.some((v) => (v.p || 0) >= 15) ? 'event' : '', items(TASTING) ? 'tasting' : '', items(CAVIAR) ? 'caviar' : ''].filter(Boolean);
+    return [vs.some((v) => (v.p || 0) >= 15) ? 'event' : '', items(TASTING) ? 'tasting' : '', items(CAVIAR) ? 'caviar' : '', vs.some((v) => ((v.b && v.b.it) || []).some(fine)) ? 'wine' : ''].filter(Boolean);
   }
   const mark = (k) => h('span', { class: 'gst-mark m-' + k, title: MARKS[k][2], role: 'img', 'aria-label': MARKS[k][2] }, MARKS[k][0]);
   function dayDoc(date, pack) {
@@ -213,7 +216,7 @@
      A bills file has one row per item sold: bill, date, time opened, table, item, quantity, total. A bill belongs
      to a visit when the date and the table are the same and it was opened around the booked time. */
   const BCOL = { bill: ['billid', 'bill', 'id', 'check', 'checkid', 'receipt', 'order', 'сметка', 'номер'], date: ['date', 'дата', 'day'], open: ['openedtime', 'opened', 'openedat', 'open', 'time', 'час', 'opentime'],
-    table: ['table', 'маса', 'tablename', 'tablenumber'], item: ['itemname', 'item', 'product', 'name', 'article', 'артикул', 'продукт', 'наименование'], qty: ['quantity', 'qty', 'количество', 'бр', 'count'],
+    table: ['table', 'маса', 'tablename', 'tablenumber'], item: ['itemname', 'item', 'product', 'name', 'article', 'артикул', 'продукт', 'наименование'], qty: ['quantity', 'qty', 'количество', 'бр', 'count'], price: ['itemprice', 'price', 'unitprice', 'цена', 'единичнацена'],
     total: ['billtotal', 'total', 'сума', 'общо', 'amount'] };
   const num = (x) => { const n = parseFloat(String(x || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
   const mins = (t) => { const m = String(t || '').match(/^(\d{2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
@@ -232,8 +235,10 @@
     rows.slice(1).forEach((r) => {
       const d = dateOf(g(r, 'date')) || dateOf(g(r, 'open')), tb = g(r, 'table'), item = short(g(r, 'item')).slice(0, 60); if (!d || !tb || !item) return;
       const t = timeOf(g(r, 'open')) || timeOf(g(r, 'date')), id = g(r, 'bill') || d + '.' + tb + '.' + t;
-      const b = by[d + '|' + id] || (by[d + '|' + id] = { d: d, t: t, tb: tb, tot: 0, sum: 0, items: {} });
+      const b = by[d + '|' + id] || (by[d + '|' + id] = { d: d, t: t, tb: tb, tot: 0, sum: 0, items: {}, price: {} });
       const q = num(g(r, 'qty')) || 1; b.items[item] = (b.items[item] || 0) + q;
+      /* the price of one, in euro: the till rang in leva until the end of 2025 */
+      const pr = num(g(r, 'price')) / (d < '2026-01-01' ? LEV : 1); if (pr > (b.price[item] || 0)) b.price[item] = pr;
       if (num(g(r, 'total'))) b.tot = num(g(r, 'total'));
     });
     return { bills: Object.keys(by).map((k) => by[k]), missing: [] };
@@ -259,7 +264,7 @@
       pairs.sort((x, y) => x.gap - y.gap).forEach((x) => {
         if (x.b.used || x.v.b) return;
         x.b.used = true; hit++; dirty[x.pid] = true;
-        const it = Object.keys(x.b.items).slice(0, 25).map((k) => ({ n: k, q: Math.round(x.b.items[k] * 100) / 100 }));
+        const it = Object.keys(x.b.items).slice(0, 25).map((k) => { const i = { n: k, q: Math.round(x.b.items[k] * 100) / 100 }; if (x.b.price[k] >= 20) i.p = Math.round(x.b.price[k]); return i; });
         x.v.b = x.b.tot ? { tot: Math.round(x.b.tot * 100) / 100, it: it } : { it: it };
       });
       crownMemo.delete(pack);
@@ -387,7 +392,8 @@
     const ST = { ok: '', bk: 'Not marked as seated', cx: 'Cancelled', ns: 'No-show' };
     return K.sheet(g.n || 'Guest', h('div', { class: 'stack gprof' },
       crowned(D.guestPack).has(S.id) ? h('p', { class: 'gprof-crown' }, crown(), ' ', 'A regular: more than 5 visits') : null,
-      marksOf(g).map((k) => h('p', { class: 'gprof-crown mk' }, mark(k), ' ', MARKS[k][2])),
+      marksOf(g).map((k) => h('p', { class: 'gprof-crown mk' }, mark(k), ' ', MARKS[k][2],
+        k === 'wine' ? h('span', { class: 'muted' }, ' · ' + Array.from(new Set([].concat.apply([], came(g, K.day(0)).map((v) => ((v.b && v.b.it) || []).filter(fine).map((i) => i.n))))).slice(0, 4).join(', ')) : null)),
       h('div', { class: 'gst-nums' }, h('span', null, h('b', { class: 'mono' }, String(n)), 'visits'),
         h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'ns').length)), 'no-shows'), h('span', null, h('b', { class: 'mono' }, String(vs.filter((v) => v.s === 'cx').length)), 'cancelled')),
       g.e || g.ph ? h('p', { class: 'gprof-contact' }, g.e ? h('a', { href: 'mailto:' + g.e }, g.e) : null, g.e && g.ph ? ' · ' : '', g.ph ? h('a', { href: 'tel:' + g.ph.replace(/[^\d+]/g, '') }, g.ph) : null) : null,
