@@ -18,6 +18,10 @@
 (function () {
   'use strict';
   if (window.top !== window) return;
+  /* Hype is reached at its own servers, or, inside the restaurant, at the till's address on the local network.
+     The manifest cannot name "any local address", so it names every plain-http page and this line leaves all
+     others alone at once. */
+  if (location.protocol === 'http:' && !/(^|\.)athype\.net$|^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\.\d/.test(location.hostname)) return;
 
   /* ---------- 1. where Hype keeps what ---------- */
   /* the part of the address after the page's own, as the address bar shows it on that page */

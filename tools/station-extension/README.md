@@ -23,7 +23,7 @@ lines came out equal to Hype's own export; the products did not, because Hype dr
 stop changing before it believes an empty list; that has been tried against the stand-in only. What the reader
 relies on:
 
-- **Hype's address.** `manifest.json` names `http://*.athype.net/*`: Hype's own servers, on any port. The
+- **Hype's address.** Hype is read at its own servers (`*.athype.net`, any port) and, inside the restaurant, at the till's address on the local network (192.168.x.x, 10.x.x.x, 172.16–31.x.x). A manifest cannot name "any local address", so `manifest.json` names every plain-http page and `hook.js`, `hype.js` and `background.js` leave every other page alone. The
   restaurant's own server is not named anywhere in this project.
 - **The sales lines** are the report Информация > "Детайлни данни за продажби"
   (`#/back-office/information-section/reports/table-account-elements-detailed`): one row for every article sold,
