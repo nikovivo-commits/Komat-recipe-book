@@ -1128,3 +1128,8 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .gst-station .btns { margin-top: 10px; }
 .gst-diag pre { margin: 8px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: .72rem/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .gprof-bill, .gst-note.fav { color: var(--muted); font-size: .88rem; }
+/* the crown: one of the 25 most frequent guests */
+.gst-crown { margin-left: 6px; font-size: 1.1em; line-height: 1; }
+.gst.crowned, .gst.crowned.back { border: 1.5px solid #E2B33C; background: linear-gradient(180deg, rgba(226, 179, 60, .12), transparent 60%), var(--surface); }
+.gtag.top { border-color: #E2B33C; color: #E9C25A; }
+.gprof-crown { margin: 0; font-weight: 700; color: #E9C25A; }
