@@ -334,18 +334,18 @@
   /* the card on Tonight: the numbers, then the guests worth a word before service */
   K.guestBrief = function () {
     const doc = tonight();
-    if (!doc) return K.canEdit() ? h('button', { type: 'button', class: 'to-card to-link', onclick: () => K.go('guests') }, K.icon('team'),
+    if (!doc) return K.canEdit() ? h('button', { type: 'button', class: 'to-card to-link', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, K.icon('team'),
       h('span', { class: 'to-txt' }, h('b', null, 'Guests tonight'), h('span', { class: 'muted' }, D.guestDenied ? 'Not readable yet: the new database rules are not published.' : 'Bring in the reservations to see who is coming.')), K.icon('next')) : null;
     const list = doc.list || [], covers = list.reduce((a, r) => a + (r.p || 0), 0);
     const back = list.filter((r) => r.n), key = list.filter((r) => r.n >= 2 || r.top || (r.mk || []).length || r.p >= 6 || special(r) || allergy(r) || r.in).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
     return h('section', { class: 'to-card to-guests' },
-      h('div', { class: 'to-h' }, K.icon('team'), h('h2', null, 'Guests tonight'), h('button', { type: 'button', class: 'to-see', onclick: () => K.go('guests') }, 'See all ' + list.length)),
+      h('div', { class: 'to-h' }, K.icon('team'), h('h2', null, 'Guests tonight'), h('button', { type: 'button', class: 'to-see', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, 'See all ' + list.length)),
       list.length ? h('div', { class: 'gst-nums' },
         h('span', null, h('b', { class: 'mono' }, String(list.length)), 'reservations'), h('span', null, h('b', { class: 'mono' }, String(covers)), 'guests'),
         h('span', null, h('b', { class: 'mono' }, String(back.length)), 'returning'), h('span', null, h('b', { class: 'mono' }, String(list.length - back.length)), 'new'))
         : h('p', { class: 'to-fine' }, 'No reservations for tonight yet.'),
       key.length ? h('div', { class: 'gst-list' }, key.slice(0, 6).map((r) => guestRow(r, false))) : null,
-      key.length > 6 ? h('button', { type: 'button', class: 'to-more', onclick: () => K.go('guests') }, 'See all ' + list.length + ' reservations') : null,
+      key.length > 6 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, 'See all ' + list.length + ' reservations') : null,
       K.canEdit() && D.guestSync && D.guestSync.station ? h('div', { class: 'gst-sync' }, refreshBtn('btn small'), h('span', { class: 'muted' }, syncLine())) : null,
       h('p', { class: 'hint gst-age' }, 'Reservations as of ' + new Date(doc.updated || Date.now()).toLocaleString(K.locale || 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
   };
