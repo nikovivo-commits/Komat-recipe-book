@@ -97,8 +97,8 @@
       const nil = sum === 0 && q !== 0, morning = hr >= bfh[0] && hr < bfh[1];
       /* A line with no price and no cost outside the breakfast hours is no thing at all: it is the floor telling
          the kitchen to send the next course (the "fire" marker, the steps of a tasting menu). It stays on its
-         bill and is left out of every count. Told apart only where Hype's cost came with the lines. */
-      const marker = nil && !morning && r[R.cost] != null && r[R.cost] !== '' && !(+r[R.cost] > 0);
+         bill and is left out of every count. Told apart by Hype's cost where it came with the lines; the "fire" marker also by its name, at any hour. */
+      const marker = nil && (/\bfire\b|next course/i.test(item) || (!morning && r[R.cost] != null && r[R.cost] !== '' && !(+r[R.cost] > 0)));
       total += sum;
       if (!marker) qty += q;
       if (sum < 0 || q < 0) { voids++; voidSum += sum; }
