@@ -33,7 +33,14 @@
     const where = (u) => { try { const x = new URL(u, location.href); return x.pathname + (x.search ? '?' + Array.from(x.searchParams.keys()).join('&') : ''); } catch (e) { return String(u).slice(0, 80); } };
     const diag = ['Page: ' + location.pathname, 'Data answers kept: ' + list.length].concat(found.slice(0, 8).map((f) => where(f.url) + ' → ' + f.path + ' × ' + f.rows.length + ' (score ' + f.score + '): ' + f.keys.slice(0, 40).map((k) => k + ':' + kind(f.rows[0][k])).join(', ')));
     const best = found[0];
-    return { rows: best && best.score >= 4 ? best.rows : [], diag: diag };
+    if (!best || best.score < 4) return { rows: [], diag: diag };
+    /* the tool loads the day in several lists (approved, new, finished): every list shaped like the best one
+       is taken, and a booking that sits in two of them is taken once */
+    const like = (f) => f.score >= 4 && f.keys.filter((k) => best.keys.includes(k)).length >= Math.min(f.keys.length, best.keys.length) * 0.7;
+    const rows = [], seen = {};
+    found.filter(like).forEach((f) => f.rows.forEach((r) => { const k = r.id != null ? 'id' + r.id : JSON.stringify(r); if (seen[k]) return; seen[k] = true; rows.push(r); }));
+    diag.push('Lists put together: ' + found.filter(like).length + ', rows: ' + rows.length);
+    return { rows: rows, diag: diag, whole: true };
   }
   /* no data answers kept: read a table off the page itself */
   function fromTable() {
