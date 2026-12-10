@@ -21,8 +21,8 @@ async function run() {
 /* Asked by the back office's page: reload the open Hype tab so its lists are fresh, and tell it to read them
    (hype.js does the reading). That takes minutes, longer than Chrome lets this go-between wait for one answer, so
    the Hype tab is only told to start. It sends word as it goes and when it is done, and each of those messages is
-   passed on to the back office's page. Hype's address is the one manifest.json names for hype.js: Hype's own
-   servers, whichever of them the restaurant's is. */
+   passed on to the back office's page. Hype's address is one of Hype's own servers, or the till's
+   address on the restaurant's local network (isHype below). */
 const scriptsFor = (file) => ((chrome.runtime.getManifest().content_scripts || []).find((c) => (c.js || []).includes(file)) || {}).matches || [];
 const HYPE = scriptsFor('hype.js'), BOOKS = scriptsFor('app.js');
 /* Which Hype tab. Hype may be open in several: one left for this job, others where somebody works, and a tab that
@@ -32,7 +32,9 @@ const HYPE = scriptsFor('hype.js'), BOOKS = scriptsFor('app.js');
 const kept = () => new Promise((ok) => chrome.storage.local.get('hype', (v) => ok((v && v.hype) || {})));
 const keep = (v) => new Promise((ok) => chrome.storage.local.set({ hype: v }, ok));
 async function hypeTab() {
-  const tabs = await chrome.tabs.query({ url: HYPE });
+  /* Hype's own servers, or the till's address on the restaurant's local network (there, only a page with Hype's kind of address) */
+  const isHype = (u) => { try { const x = new URL(u); return /(^|\.)athype\.net$/.test(x.hostname) || (/^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\.\d/.test(x.hostname) && x.hash.indexOf('#/') === 0); } catch (e) { return false; } };
+  const tabs = (await chrome.tabs.query({ url: HYPE })).filter((t) => isHype(t.url));
   if (!tabs.length) return { error: 'No Hype tab is open on the restaurant computer.' };
   const st = await kept(), not = (st.not || []).filter((id) => tabs.some((t) => t.id === id));
   const same = tabs.find((t) => t.id === st.tab);

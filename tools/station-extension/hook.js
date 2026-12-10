@@ -3,6 +3,10 @@
    leaves the page unless tool.js or hype.js asks for it. */
 (function () {
   'use strict';
+  /* Hype is reached at its own servers, or, inside the restaurant, at the till's address on the local network.
+     The manifest cannot name "any local address", so it names every plain-http page and this line leaves all
+     others alone at once. */
+  if (location.protocol === 'http:' && !/(^|\.)athype\.net$|^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\.\d/.test(location.hostname)) return;
   if (window.__komatHook) return; window.__komatHook = true;
   const kept = [], MAX = 40, BIG = 6000000;
   const keep = (url, text) => { if (!text || text.length > BIG || !/^\s*[[{]/.test(text)) return; kept.push({ url: String(url || ''), text: text, at: Date.now() }); if (kept.length > MAX) kept.shift(); };
