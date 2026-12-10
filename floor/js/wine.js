@@ -114,9 +114,10 @@
         w.nostock ? null : h('section', { class: 'stock-box st-' + st },
           h('div', { class: 'sb-top' }, h('span', { class: 'label' }, K.isDrink(w) ? 'In stock now' : 'In the cellar now'), K.stockBadge(w, true)),
           h('p', { class: 'hint' }, st === 'none' ? 'Nobody has counted it yet. Count it in Stock.' : st === 'out' ? 'Out: tell the guest and offer something close.' : st === 'low' ? 'Running low: ' + n + ' left, the floor manager keeps at least ' + w.par + '.' : 'Plenty for tonight.'),
-          K.hypeRow(w) ? h('div', { class: 'stack' }, h('p', { class: 'hint' + (K.hypeOld() || n < 0 ? ' hb-old' : '') },
-            K.soldSince(w) == null ? 'Not counted yet. It is matched with “' + w.hype + '” in Hype' + (K.canEdit() ? ' (Hype says ' + K.qtyText(K.hypeSays(w)) + ')' : '') + '. Once it is counted, what Hype sells is taken off the count.'
-              : 'Counted ' + D.cellar[w.id].n + ', and Hype has taken off ' + K.soldSince(w) + ' since.' + (D.hypeStock && D.hypeStock.exported ? ' Hype read ' + K.hm(D.hypeStock.exported) + ' on ' + K.prettyDate(K.ymd(new Date(D.hypeStock.exported)), { day: 'numeric', month: 'short' }) + '.' : '') + (K.hypeOld() ? ' More than 12 hours old: check the shelf.' : '') + (n < 0 ? ' Below zero: the count or Hype is wrong, count it again.' : '')),
+          D.cellar[w.id] || w.supplier || K.canWrite() ? h('div', { class: 'stack' },
+            /* where the number comes from: the count, and what the sales have taken off since */
+            K.soldSince(w) != null ? h('p', { class: 'hint' + (n < 0 ? ' hb-old' : '') }, 'Counted ' + D.cellar[w.id].n + ', and ' + K.soldSince(w) + ' sold since.'
+              + (D.sold && D.sold.upto ? ' Sales read up to ' + K.hm(D.sold.upto) + ' on ' + K.prettyDate(K.ymd(new Date(D.sold.upto)), { day: 'numeric', month: 'short' }) + '.' : '') + (n < 0 ? ' Below zero: more was sold than counted, count it again.' : '')) : null,
             w.supplier ? h('p', { class: 'hint' }, 'Order from: ' + w.supplier) : null,
             K.canWrite() && !K.isDrink(w) ? h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: () => { K.openNote(w, 'open'); K.toast(w.name + ' opened. It asks to be tasted in ' + K.OPEN_DAYS + ' days.'); } }, K.icon('glass'), 'Opened a bottle for glasses')) : null,
             K.canWrite() ? h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', onclick: () => { ui.sheet = { type: 'count', id: w.id }; K.render(); } }, 'Count')) : null)

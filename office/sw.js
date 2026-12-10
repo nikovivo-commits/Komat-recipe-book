@@ -1,9 +1,9 @@
 /* Offline support for the back office. The app comes from the network when it can, so updates arrive straight
    away, and from the cache when the Wi-Fi drops. The numbers themselves live in the database's own offline copy. */
-const CACHE = 'komat-office-v8';
+const CACHE = 'komat-office-v10';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'office.css',
-  'js/odata.js', 'js/oapp.js', 'js/charts.js', 'js/import.js', 'js/osync.js', 'js/today.js', 'js/sales.js', 'js/ostock.js', 'js/costs.js', 'js/oevents.js', 'js/oadmin.js', 'js/demo.js',
+  'js/odata.js', 'js/oapp.js', 'js/charts.js', 'js/import.js', 'js/osync.js', 'js/today.js', 'js/sales.js', 'js/ostock.js', 'js/opours.js', 'js/costs.js', 'js/oevents.js', 'js/oadmin.js', 'js/demo.js',
   '../css/app.css', '../floor/floor.css', '../floor/js/fdata.js', '../floor/js/stock.js', '../floor/js/count.js', '../floor/js/hype.js',
   '../vendor/firebase.js', '../firebase-config.js', '../js/core.js', '../js/store.js', '../js/cloud.js', '../js/gestures.js', '../js/motion.js',
   '../assets/brand/logo.png', 'icons/icon-192.png',

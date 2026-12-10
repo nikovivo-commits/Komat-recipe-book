@@ -113,7 +113,7 @@
       if (bs >= 0.7) S.guess[w.id] = true;
     });
   }
-  K.hypeTest = { table: table, num: num, shape: shape, tokens: tokens, dice: dice };
+  K.hypeTest = { table: table, num: num, shape: shape, tokens: tokens, dice: dice, fit: (w, name) => fit(w, { tok: tokens(name) }) };
 
   function take(S, text) {
     if (text == null) { K.toast('That is an Excel file. In Hype, use the CSV button instead.', { tone: 'bad' }); return; }

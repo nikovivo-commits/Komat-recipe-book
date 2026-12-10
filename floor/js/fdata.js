@@ -444,25 +444,34 @@
   };
   /* Hype's number for a bottle, in bottles */
   K.hypeBottles = (w, qty) => (K.hypeRow(w) && K.hypeRow(w).unit === 'L' ? qty / K.bottleL(w) : qty);
-  /* Bottles on the shelf = our own count, minus what Hype has taken off since that count (its sales, glass by glass,
-     through its recipes), plus what was entered by hand. Hype's own total is not used: it drifts below zero. */
+  /* Bottles on the shelf = our own count, plus what was booked in since (a delivery), minus what was sold since.
+     What was sold is worked out by the back office from the sales lines themselves (office/js/opours.js: a bottle
+     takes one, a glass or a measure its part of a bottle, a wine pairing a part of each of its wines) and kept in
+     fohsettings/sold. Hype's own stock number is not used at all: its recipes and its totals have drifted. */
+  K.setSold = function (doc) {
+    let m = {};
+    try { m = JSON.parse((doc && doc.json) || '{}') || {}; } catch (e) { m = {}; }
+    D.sold = doc ? { at: +doc.at || 0, upto: +doc.upto || 0, m: m } : null;
+  };
+  /* what was sold since the count, in bottles. Null until a count exists and the back office has read the sales once.
+     A number worked out for an older count of the same drink does not count for the new one. */
+  K.soldSince = function (w) {
+    const c = D.cellar[w.id], s = D.sold && D.sold.m[w.id];
+    if (!c || !D.sold) return null;
+    return s && s[1] === c.at ? Math.round((+s[0] || 0) * 100) / 100 : 0;
+  };
   K.stockOf = function (id) {
-    const c = D.cellar[id], w = K.wine(id), hr = K.hypeRow(w);
+    const c = D.cellar[id], w = K.wine(id);
     const since = c ? c.at || 0 : 0;
     let n = c ? +c.n || 0 : 0, moved = false;
     D.moves.forEach((m) => { if (m.w === id && m.at > since && !NOTE.includes(m.why)) { n += (+m.n || 0) + (+m.frac || 0); moved = true; } });
-    /* never counted: not known. Hype's own total drifts too far to be shown as the stock; it only says what sold since a count. */
-    if (!c && (hr || !moved)) return null;
-    if (c && hr && c.hq != null) return Math.round((n + K.hypeBottles(w, hr.qty - c.hq)) * 10) / 10;
-    return Math.max(0, n);
+    /* never counted and nothing booked: not known */
+    if (!c && !moved) return null;
+    const sold = c && w ? K.soldSince(w) : null;
+    return Math.round((n - (sold || 0)) * 100) / 100;
   };
   /* Hype's own number for a drink, in bottles: a hint for managers, never the stock */
   K.hypeSays = function (w) { const hr = K.hypeRow(w); return hr ? Math.round(K.hypeBottles(w, hr.qty) * 10) / 10 : null; };
-  /* what Hype has taken off since the count, in bottles; null when the bottle does not follow Hype */
-  K.soldSince = function (w) {
-    const c = D.cellar[w.id], hr = K.hypeRow(w);
-    return c && hr && c.hq != null ? Math.round(K.hypeBottles(w, c.hq - hr.qty) * 10) / 10 : null;
-  };
   /* 'out', 'low', 'ok', or 'none' when nobody has counted it yet */
   K.stockState = function (w) {
     const n = K.stockOf(w.id);
@@ -539,18 +548,15 @@
   /* `quiet`: no redraw (the count page updates its own row, so the keyboard stays up); `extra`: marks kept with the count */
   K.countBottles = function (w, n, quiet, extra) {
     const prev = D.cellar[w.id], take = K.takeOn();
-    const doc = Object.assign({ n: Math.max(0, Math.round(+n * 10) / 10 || 0), at: Date.now(), by: myId(), name: K.myName() }, extra || {});
+    const doc = Object.assign({ n: Math.max(0, Math.round(+n * 100) / 100 || 0), at: Date.now(), by: myId(), name: K.myName() }, extra || {});
     /* what the book expected before this check: the difference is what went missing, or turned up.
        Counted a second time in the same stock take, the first expectation stands. */
     const again = !!(prev && take && prev.at >= take.at);
     const was = again ? prev.was : K.stockOf(w.id);
     if (was != null) doc.was = was;
-    /* what Hype rang up between the last count and this one, in bottles: the losses are read against it */
+    /* what was sold between the last count and this one, in bottles: the losses are read against it */
     const sold = again ? prev.sold : K.soldSince(w);
     if (sold != null) doc.sold = sold;
-    /* what Hype showed at the moment of the count: later sales are measured from here */
-    const hr = K.hypeRow(w);
-    if (hr) { doc.hq = hr.qty; doc.hat = (D.hypeStock && (D.hypeStock.exported || D.hypeStock.at)) || 0; }
     D.cellar = Object.assign({}, D.cellar, { [w.id]: doc });
     if (!quiet) K.refresh(true);
     return K.db.doc('cellar/' + w.id).set(doc).catch(K.writeFailed);
@@ -646,6 +652,7 @@
       D.hypeUrl = (m.hype && m.hype.url) || '';
       /* a fresher read made on this phone is not replaced by an older saved one */
       if (m.hypestock && (!D.hypeStock || (m.hypestock.at || 0) >= (D.hypeStock.at || 0))) K.setHypeStock(m.hypestock);
+      K.setSold(m.sold || null);
     });
   };
   K.subscribeBugs = function () { /* the kitchen book keeps the problem reports */ };

@@ -294,7 +294,7 @@
       .map((x) => Object.assign(x, { d: Math.round((x.c.n - x.c.was) * 10) / 10 })).filter((x) => x.d !== 0).sort((a, b) => a.d - b.d);
     const lost = rows.filter((x) => x.d < 0), found = rows.filter((x) => x.d > 0);
     const sum = (l) => Math.round(l.reduce((s, x) => s + Math.abs(x.d), 0) * 10) / 10;
-    /* against what Hype rang up: 6 bottles sold and 7 gone is 17% more than was paid for */
+    /* against what was sold: 6 bottles sold and 7 gone is 17% more than was paid for */
     const pct = (x) => (x.c.sold > 0 && x.d < 0 ? Math.round((-x.d / x.c.sold) * 100) : null);
     const rung = rows.filter((x) => x.c.sold > 0), soldAll = Math.round(rung.reduce((s, x) => s + x.c.sold, 0) * 10) / 10, goneAll = Math.round(rung.reduce((s, x) => s + x.c.sold - x.d, 0) * 10) / 10;
     const line = (x) => h('li', { class: x.d < 0 ? 'lost' : 'found' }, h('b', { class: 'mono' }, (x.d > 0 ? '+' : '−') + Math.abs(x.d)),
@@ -302,7 +302,7 @@
     return K.sheet('Differences', h('div', { class: 'stack' },
       h('p', { class: 'hint' }, 'From each bottle’s last stock check: what the book expected against what was on the shelf. A minus is missing bottles: not rung up, broken, poured freely, or a delivery Hype has that never arrived. A plus is usually a delivery not entered in Hype.'),
       D.take && D.take.done && !rows.length ? h('p', { class: 'banner' }, h('b', null, 'The count ended ' + when(D.take.done) + '. '), 'A first count sets the starting numbers, so it has nothing to be compared with. From the next count on, this shows what went missing and what turned up.') : null,
-      soldAll > 0 ? h('p', { class: 'banner' }, h('b', null, 'Hype rang up ' + soldAll + ' bottles; ' + goneAll + ' are gone. '),
+      soldAll > 0 ? h('p', { class: 'banner' }, h('b', null, soldAll + ' bottles were sold; ' + goneAll + ' are gone. '),
         goneAll > soldAll ? 'That is ' + Math.round(((goneAll - soldAll) / soldAll) * 100) + '% more than was paid for, on the drinks listed below.' : 'Nothing is missing on the drinks listed below.') : null,
       !rows.length && !(D.take && D.take.done) ? h('p', { class: 'muted' }, 'No differences yet. They show from the second count on.') : null,
       lost.length ? h('section', { class: 'group' }, h('h2', { class: 'group-title' }, 'Missing', h('span', { class: 'n' }, sum(lost) + ' bottles')), h('ul', { class: 'ord-list diff' }, lost.map(line))) : null,
