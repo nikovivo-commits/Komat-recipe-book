@@ -52,8 +52,11 @@
       const hs = D.hypeStock, t = hs.exported || hs.modified || hs.at, old = K.hypeOld();
       body.append(h('div', { class: 'mg-hype' + (old ? ' old' : '') }, h('span', { class: 'st-dot', 'aria-hidden': 'true' }),
         h('span', { class: 'to-txt' }, h('b', null, 'Hype’s sales read ' + when(t)), h('span', { class: 'muted' }, old ? 'More than 12 hours ago: what sold since is not taken off yet' : age(t))),
-        D.hypeUrl ? h('button', { type: 'button', class: 'btn small', disabled: ui.hypeBusy ? true : null, onclick: readHype }, ui.hypeBusy ? 'Reading…' : 'Read again') : null));
+        D.hypeUrl ? h('button', { type: 'button', class: 'btn small', disabled: ui.hypeBusy ? true : null, onclick: readHype }, ui.hypeBusy ? 'Reading…' : K.hasStation() ? 'Read the sheet' : 'Read again') : null));
     }
+    /* Refresh: the restaurant computer reads Hype's stock off its own page (osync.js) */
+    const bar = K.hypeBar('stock');
+    if (bar) body.append(bar);
 
     /* the drinks, group by group */
     body.append(K.searchBox('sq', ui.sq || '', 'Search a drink, in English or Bulgarian', (v) => { ui.sq = v; K.render(); }));

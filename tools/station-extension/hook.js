@@ -1,6 +1,6 @@
-/* Runs inside the reservation tool's page. Keeps a copy of the data answers the page itself asks for (the
-   same ones that fill its screen), so they can be handed over when the floor book asks. Nothing leaves the
-   page unless tool.js asks for it. */
+/* Runs inside the reservation tool's page, and inside Hype's. Keeps a copy of the data answers the page itself
+   asks for (the same ones that fill its screen), so they can be handed over when a Komat book asks. Nothing
+   leaves the page unless tool.js or hype.js asks for it. */
 (function () {
   'use strict';
   if (window.__komatHook) return; window.__komatHook = true;

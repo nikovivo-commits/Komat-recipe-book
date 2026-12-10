@@ -1,5 +1,7 @@
-/* Sales from Hype, the till. Hype has no feed and its terms forbid robots, so the sales come over as a file a person
-   exports in Hype's back office (the "Detailed sales data" report: one line per article sold) and opens here.
+/* Sales from Hype, the till. Hype has no feed, so the sales come over as a file a person exports in Hype's back
+   office (the "Detailed sales data" report: one line per article sold) and opens here. Where a restaurant computer
+   is set up, the same lines are read off Hype's open page when a manager presses Refresh (osync.js); they go
+   through the same reading of columns as a file does.
    The file may be CSV, an HTML table saved as .xls, or a real Excel file. Nobody outside Hype has a list of its
    columns, so the page finds them by their headings, shows what it understood, and lets the manager put a column
    right; the choice is remembered for the next file with the same headings. Nothing is saved until Save. */
@@ -105,7 +107,7 @@
     ['pay', 'Payment', /плащан|payment|начин/i],
     ['cost', 'Cost of the line', /себест|достав|\bcost/i],
     ['cat', 'Group of the article', rx('категори|група|category|group|' + B + 'тип' + E + '|' + B + 'вид' + E)],
-    ['date', 'Date', /дата|date/i],
+    ['date', 'Date', /дата|date|created|timestamp/i],
     ['time', 'Time', rx(B + 'час' + E + '|time|време')],
     ['bill', 'Bill number', rx('сметка|' + B + 'бон|bill|receipt|' + B + 'чек|поръчка|order|документ|\\bdoc|№|номер|number|\\bno\\b')],
     ['qty', 'Quantity', rx('кол|к-во|qty|quant|' + B + 'брой')],
@@ -117,12 +119,14 @@
   const SHOWN = ['date', 'time', 'bill', 'item', 'qty', 'price', 'total', 'op', 'table', 'cust', 'cat', 'pay', 'cost'];
   const LABEL = {}; ROLES.forEach((r) => { LABEL[r[0]] = r[1]; });
   const NOT_GROSS = /без|ддс|vat|net|отстъп|discount/i;
+  /* "Total price", "Обща цена": the sum of the line, not the price of one */
+  const TOTALISH = /total|amount|sum|сума|стойност|общ/i;
   function detect(rows) {
     let hi = 0, best = 0;
     rows.slice(0, 25).forEach((r, i) => { const n = r.filter((c) => c && c.length < 40 && ROLES.some((x) => x[2].test(c))).length; if (n > best) { best = n; hi = i; } });
     const head = (rows[hi] || []).map((c) => String(c || '').trim()), map = {}, used = {};
     ROLES.forEach((role) => {
-      const hits = head.map((c, i) => i).filter((i) => !used[i] && head[i] && role[2].test(head[i]));
+      const hits = head.map((c, i) => i).filter((i) => !used[i] && head[i] && role[2].test(head[i]) && !(role[0] === 'price' && TOTALISH.test(head[i])));
       if (!hits.length) return;
       /* two columns of sums: the one with the VAT in it, which is what the guest paid */
       const pick = (role[0] === 'total' || role[0] === 'price') ? hits.find((i) => !NOT_GROSS.test(head[i])) : null;
@@ -227,6 +231,16 @@
     Object.keys(byCal).forEach((c) => byCal[c].forEach((row) => { n++; const b = bizOf(c, row[0]); (biz[b] = biz[b] || []).push(row); }));
     return { byCal: byCal, biz: biz, skipped: skipped, noDate: noDate, n: n };
   }
+  /* Rows copied from a table or a sheet and pasted on this page are read as if they were a file: the quick way
+     from a report on the screen, with no file in between. Only on the first step, and never while typing. */
+  document.addEventListener('paste', (e) => {
+    const S = ui.imp, a = document.activeElement, tg = a && a.tagName;
+    if (ui.view !== 'import' || ui.sheet || (S && S.step !== 'pick') || !K.canEdit() || tg === 'INPUT' || tg === 'TEXTAREA') return;
+    const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    if (text.split(/\r?\n/).filter((l) => /[\t;,]/.test(l)).length < 2) return;
+    e.preventDefault();
+    take([new File([text], 'Pasted rows', { type: 'text/plain' })]);
+  });
   const openFiles = () => K.pickFile('.csv,.txt,.xls,.xlsx,.xml,.html,.htm,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true, take);
 
   K.V.import = function () {
@@ -239,7 +253,7 @@
   function pick(body, S) {
     const last = K.lastDay();
     body.append(h('h1', { class: 'ptitle' }, 'Bring in the sales'),
-      h('p', { class: 'psub' }, 'Hype has no live feed, so the sales come over as a file. It takes a minute, once a day or once a week.'));
+      h('p', { class: 'psub' }, K.hasStation() ? 'Refresh on the Today page reads the day off Hype by itself. A file works too, and is the quick way to bring in a whole month.' : 'Hype has no live feed, so the sales come over as a file. It takes a minute, once a day or once a week.'));
     const drop = h('div', { class: 'o-drop', ondragover: (e) => { e.preventDefault(); e.currentTarget.classList.add('over'); }, ondragleave: (e) => e.currentTarget.classList.remove('over'),
       ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('over'); const f = Array.from((e.dataTransfer && e.dataTransfer.files) || []); if (f.length) take(f); } },
       h('ol', { class: 'o-steps' },
@@ -247,9 +261,19 @@
         h('li', null, 'Choose the day, or a whole week or month, and press ', h('b', null, 'CSV'), ' (or XLS) to save the file.'),
         h('li', null, 'Open that file here. Several files at once is fine.')),
       h('button', { class: 'btn primary wide big', type: 'button', disabled: S.busy ? true : null, onclick: openFiles }, K.icon('upload'), S.busy ? 'Reading…' : 'Open the Hype file'),
-      h('p', { class: 'hint' }, 'You see what was understood before anything is saved. A day that is already here is replaced for the hours the new file covers, so the same file can be opened twice without counting anything double.'));
+      h('p', { class: 'hint' }, 'You see what was understood before anything is saved. A day that is already here is replaced for the hours the new file covers, so the same file can be opened twice without counting anything double.'),
+      h('p', { class: 'hint' }, 'Rows copied from a table or a sheet, headings included, can be pasted on this page as well (Ctrl+V).'));
     body.append(drop);
     if (S.err) body.append(h('p', { class: 'banner bad', role: 'alert' }, S.err));
+    /* no file at all: the restaurant computer reads the lines off its open Hype page (osync.js) */
+    if (K.hasStation()) {
+      const biz = K.bizDay(), back = (n) => K.ymd(K.addDays(K.parseYmd(biz), -n)), off = K.hypeAsking() ? true : null;
+      const ask = (label, from, to) => h('button', { type: 'button', class: 'btn', disabled: off, onclick: () => K.askHype('sales', from, to) }, label);
+      body.append(h('section', { class: 'o-card' },
+        h('div', { class: 'o-card-h' }, h('div', null, h('h2', null, 'Or ask the restaurant computer'), h('p', { class: 'muted' }, 'It reads the lines off its open Hype page and saves them here. A day that is already here is read again.'))),
+        h('div', { class: 'btns' }, ask('Today'), ask('Yesterday', back(1), biz), ask('The last 7 days', back(6))),
+        h('p', { class: 'muted o-sync-line', role: 'status' }, K.hypeLine('sales'))));
+    }
     body.append(coverage(last));
   }
   /* the last five weeks: which days are in the book */

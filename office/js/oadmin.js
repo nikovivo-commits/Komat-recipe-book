@@ -91,6 +91,7 @@
     return K.sheet('Settings', h('div', { class: 'settings' },
       h('p', { class: 'muted' }, fire ? (K.me.name || 'You') + ' · ' + K.Fire.roleName(K.me.role) + (K.me.email ? ' · ' + K.me.email : '') : K.demo ? 'The demo: made-up numbers, kept in this browser only.' : 'This copy keeps everything on this device.'),
       K.canEdit() ? link('upload', 'Bring in sales from Hype', days.length ? days.length + ' days in the book, the last one ' + K.prettyDate(days[days.length - 1], { day: 'numeric', month: 'long' }) : 'Nothing brought in yet', () => { ui.imp = null; K.go('import'); }) : null,
+      K.canEdit() || K.hasStation() ? link('monitor', 'The restaurant computer', K.hasStation() ? 'Answers Refresh: it reads the sales and the stock off Hype when a manager asks' : 'Not set up yet. With it, Refresh on any phone reads the sales and the stock off Hype', open('station')) : null,
       K.canEdit() ? link('sliders', 'VAT, the day’s end and the cost targets', 'VAT ' + K.pct(+D.office.vat || 0) + ' · the day turns at ' + String(+D.office.dayStart || 0).padStart(2, '0') + ':00 · food ' + K.pct(+D.office.foodTarget || 0) + ', drinks ' + K.pct(+D.office.drinkTarget || 0), open('settings', { at: 'numbers' })) : null,
       K.canEdit() ? link('plate', 'Food or drink', 'Which articles count as food, as drinks, or as neither', open('kinds', { q: '' })) : null,
       K.canEdit() ? link('coins', 'Cost prices', Object.keys(D.costs).length + ' drinks have one', open('costedit', { q: '' })) : null,

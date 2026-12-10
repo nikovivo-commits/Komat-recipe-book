@@ -11,13 +11,14 @@ code { background: #262636; padding: 2px 6px; border-radius: 6px; font-size: .92
 .note { border: 1px solid #34334a; border-radius: 12px; padding: 12px 14px; }
 </style></head><body><main>
 <h1>Set up the restaurant computer</h1>
-<p>One computer that stays on in the restaurant answers the Refresh button in the floor book. When a floor manager presses Refresh on any phone, this computer reads the reservations off its open Reservation.Tools page and brings them into the book. It does nothing unless someone presses Refresh.</p>
+<p>One computer that stays on in the restaurant answers the Refresh buttons. In the floor book, Refresh reads the reservations off its open Reservation.Tools page. In the back office, Refresh reads the day's sales and the stock off its open Hype page. It does nothing unless a manager presses Refresh, and it changes nothing in Reservation.Tools or in Hype.</p>
 
 <h2>1. Chrome and the two pages</h2>
 <ol>
 <li>Install Google Chrome and open it.</li>
 <li>Open Reservation.Tools, sign in, and leave it on the page that lists the reservations.</li>
 <li>In a second window, open the <a href="../" style="color:#a99bff">floor book</a> and sign in as a floor manager.</li>
+<li>For the back office: open Hype's back office in a tab of its own and sign in. Leave that tab for this job; work in Hype in another tab. Then open the <a href="../../office/" style="color:#a99bff">back office</a> in one more tab. It opens with the floor book's sign-in.</li>
 </ol>
 
 <h2>2. The Komat station extension</h2>
@@ -29,6 +30,7 @@ code { background: #262636; padding: 2px 6px; border-radius: 6px; font-size: .92
 <li>Press <b>Load unpacked</b> and pick the <code>komat-station</code> folder.</li>
 <li>Reload the Reservation.Tools page and the floor book page once.</li>
 </ol>
+<p class="note">Already have an older Komat station? Put the new folder in place of the old one, press the round arrow on the Komat station card in <code>chrome://extensions</code>, and reload the pages.</p>
 
 <h2>3. Tell the floor book this is the restaurant computer</h2>
 <ol>
@@ -38,14 +40,21 @@ code { background: #262636; padding: 2px 6px; border-radius: 6px; font-size: .92
 <li>Press <b>Refresh</b> on your phone. Within about 20 seconds it should say "Refreshed at …".</li>
 </ol>
 
-<h2>4. Keep it running all day</h2>
+<h2>4. The back office and Hype</h2>
+<ol>
+<li>In the back office on this computer, open Settings (the cog), then <b>The restaurant computer</b>. It should say "This browser is the restaurant computer" and "The station extension is on and can read Hype."</li>
+<li>On your phone, open the back office. Under the title of Today and of Stock there is now a <b>Refresh</b> button. Reading Hype takes a minute or two: the line beside the button says how far it is.</li>
+</ol>
+<p class="note">The extension can read Hype only once it knows Hype's address and which Hype page lists the sales. That is worked out on another computer and then put into the download on this page; nothing has to be typed here. Until it is in, Refresh in the back office answers with the reason in plain words and saves nothing. When it is in, download the extension again and put the new folder in place of the old one.</p>
+
+<h2>5. Keep it running all day</h2>
 <ol>
 <li>Keep it plugged in with the lid open.</li>
 <li>System Preferences, Energy Saver: tick "Prevent computer from sleeping automatically when the display is off" and "Start up automatically after a power failure".</li>
-<li>Keep the two Chrome windows side by side, both visible, not minimised. Chrome slows down pages it thinks nobody is looking at.</li>
-<li>In Chrome settings, Performance: turn Memory Saver off, or add both pages to "Always keep these sites active".</li>
-<li>After a restart: open Chrome, open the two pages again, sign in if asked.</li>
+<li>Keep the two Chrome windows side by side, both visible, not minimised. Chrome slows down pages it thinks nobody is looking at. The Hype tab and the back office tab can sit behind them as tabs.</li>
+<li>In Chrome settings, Performance: turn Memory Saver off, or add all the pages to "Always keep these sites active".</li>
+<li>After a restart: open Chrome, open the pages again, sign in if asked.</li>
 </ol>
 
-<p class="note">If Refresh fails, the floor book says why under the button. On the restaurant computer, Guests, The restaurant computer, "What the last refresh saw" lists the field names it found on the page (never guest details). A photo of that is what is needed to fix it.</p>
+<p class="note">If Refresh fails, the book says why beside the button. On the restaurant computer, "What the last refresh saw" (floor book: Guests, The restaurant computer; back office: Settings, The restaurant computer) lists the headings and counts it found on the page, never a guest or a sale. A photo of that is what is needed to fix it.</p>
 </main></body></html>
