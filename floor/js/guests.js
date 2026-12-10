@@ -496,7 +496,10 @@
   function syncLine() {
     const g = D.guestSync; if (!g) return '';
     if (!g.station) return 'No restaurant computer is set up yet.';
-    if (g.ask && g.ask > (g.done || 0)) return Date.now() - g.ask < 90000 ? 'Asking the restaurant computer…' : 'The restaurant computer did not answer. Is it on, with Chrome open?';
+    if (g.ask && g.ask > (g.done || 0)) return Date.now() - g.ask < 90000 ? 'Asking the restaurant computer…'
+      : g.saving && g.saving >= g.ask ? 'The restaurant computer read the page and is still saving. Give it a few minutes.'
+        : Date.now() - (g.station || 0) > 12 * 60000 ? 'The restaurant computer is not listening: it last checked in at ' + clock(g.station) + '. Open this app on it, signed in, and keep the tab open.'
+          : 'The restaurant computer is on but did not answer. Reload the Komat tab on it.';
     if (g.err) return 'The last refresh failed: ' + g.err;
     return g.done ? 'Refreshed at ' + clock(g.done) + ' · ' + (g.n || 0) + ' reservations read' : 'The restaurant computer is ready.';
   }
@@ -517,11 +520,17 @@
   function fromStation(d) {
     const id = d.id, diag = d.diag || [];
     if (!working || id !== working) return;
+    try { fromStation2(d, id, diag); } catch (e) { finish(id, 0, 'Reading failed: ' + ((e && e.message) || 'unknown'), diag); }
+  }
+  function fromStation2(d, id, diag) {
     if (!Array.isArray(d.rows) || !d.rows.length) { finish(id, 0, d.error || 'No reservations were found on the reservation tool page.', diag); return; }
     const P = K.parseReservations(K.rowsToCsv(d.rows.slice(0, 50000)));
     if (P.missing.length) { finish(id, 0, 'The page was read, but no ' + P.missing.join(' or ') + ' was found in it.', diag); return; }
     if (!P.list.length) { finish(id, 0, 'The page was read, but it holds no reservations with a date and a guest.', diag); return; }
     clearTimeout(giveUp);
+    /* saving can take minutes when the page holds a lot: say so, and give up loudly rather than silently */
+    putSync({ saving: Date.now() });
+    giveUp = setTimeout(() => finish(id, 0, 'Saving ' + P.list.length + ' reservations took too long.', diag), 8 * 60000);
     K.importReservations(P.list, null, !!d.whole).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
   }
   function stationBox() {
