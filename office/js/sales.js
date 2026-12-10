@@ -158,8 +158,8 @@
       grid.append(wide(C.card('s-ops', 'Waiters', { total: 'Everything each one rang up', avg: 'The average bill of each one', shift: 'What each one takes in a day worked', drink: 'How much of their sales is drinks' }[sortKey],
         h('div', { class: 'stack' },
           K.seg([['total', 'Takings'], ['avg', 'Average bill'], ['shift', 'Per day worked'], ['drink', 'Drinks share']], sortKey, (v) => { ui.opSort = v; K.render(); }, { class: 'seg small-seg', 'aria-label': 'Compare the waiters by' }),
-          C.bars(sorted.map((o) => ({ name: o.name, value: val[sortKey](o), note: o.days + (o.days === 1 ? ' day' : ' days') + ' · ' + o.bills + ' bills',
-            tip: [o.name, K.eur(o.total) + ' in ' + o.days + (o.days === 1 ? ' day' : ' days'), o.bills + ' bills, average ' + K.eur(o.bills ? o.total / o.bills : 0), K.num(o.bills ? o.qty / o.bills : 0) + ' things per bill', 'Drinks ' + K.pct(o.total ? (o.drink / o.total) * 100 : 0, 0) + ' of their sales', o.voids ? o.voids + ' lines taken back' : ''].filter(Boolean) })), { fmt: fmt[sortKey] })),
+          C.bars(sorted.map((o) => ({ name: o.name, value: val[sortKey](o), note: o.days + (o.days === 1 ? ' day' : ' days') + ' · ' + o.bills + (o.bills === 1 ? ' bill' : ' bills'),
+            tip: [o.name, K.eur(o.total) + ' in ' + o.days + (o.days === 1 ? ' day' : ' days'), o.bills + (o.bills === 1 ? ' bill' : ' bills') + ', average ' + K.eur(o.bills ? o.total / o.bills : 0), K.num(o.bills ? o.qty / o.bills : 0) + ' things per bill', 'Drinks ' + K.pct(o.total ? (o.drink / o.total) * 100 : 0, 0) + ' of their sales', o.voids ? o.voids + ' lines taken back' : ''].filter(Boolean) })), { fmt: fmt[sortKey] })),
         { head: ['Waiter', 'Takings', 'Days', 'Per day', 'Bills', 'Average bill', 'Things per bill', 'Drinks', 'Taken back'], num: [1, 2, 3, 4, 5, 6, 7, 8],
           rows: ops.map((o) => [o.name, K.eur(o.total), String(o.days), K.eur(o.days ? o.total / o.days : 0), String(o.bills), K.eur(o.bills ? o.total / o.bills : 0), K.num(o.bills ? o.qty / o.bills : 0), K.pct(o.total ? (o.drink / o.total) * 100 : 0, 0), String(o.voids)]) })));
     }

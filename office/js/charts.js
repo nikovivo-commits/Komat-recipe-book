@@ -8,7 +8,7 @@
   const C = (K.chart = {});
 
   /* ---------- the one tooltip ---------- */
-  let tip = null, tipFor = null;
+  let tip = null, tipFor = null, tipT = null;
   function showTip(el, lines) {
     if (!tip) { tip = h('div', { class: 'ch-tip', role: 'tooltip', hidden: true }); document.body.append(tip); }
     tip.textContent = '';
@@ -19,19 +19,27 @@
     x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
     if (y < 8) y = Math.min(window.innerHeight - ht - 8, r.bottom + 8);
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    /* under a finger nothing ever "leaves" the mark, so the tooltip goes away by itself after a few seconds */
+    clearTimeout(tipT);
+    tipT = setTimeout(() => hideTip(), 3500);
   }
   function hideTip(el) { if (tip && (!el || el === tipFor)) { tip.hidden = true; tipFor = null; } }
   K.chartTipOff = () => hideTip();
-  window.addEventListener('scroll', () => hideTip(), { passive: true });
+  window.addEventListener('scroll', () => hideTip(), { passive: true, capture: true });
+  /* a tap anywhere else puts it away */
+  document.addEventListener('pointerdown', (e) => { if (tipFor && !tipFor.contains(e.target)) hideTip(); }, true);
   /* a mark that tells its numbers: on hover, on a tap, and when the keyboard lands on it */
   function mark(el, lines) {
     el.tabIndex = 0;
     el.setAttribute('aria-label', lines.join(', '));
-    el.addEventListener('pointerenter', () => showTip(el, lines));
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') showTip(el, lines); });
     el.addEventListener('pointerleave', () => hideTip(el));
-    el.addEventListener('focus', () => showTip(el, lines));
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) showTip(el, lines); });
     el.addEventListener('blur', () => hideTip(el));
-    el.addEventListener('click', () => showTip(el, lines));
+    /* a tap shows it, a second tap on the same mark puts it away */
+    let was = false;
+    el.addEventListener('pointerdown', () => { was = tipFor === el && !!tip && !tip.hidden; });
+    el.addEventListener('click', () => { if (was) hideTip(el); else showTip(el, lines); was = false; });
     return el;
   }
 
