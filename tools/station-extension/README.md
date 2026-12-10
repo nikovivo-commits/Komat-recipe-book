@@ -17,8 +17,11 @@ The packed copy people install is `floor/station/komat-station.zip` (the same fi
 ## Hype: what the reading rests on
 
 Hype's pages were looked at by hand on 10 December 2026 and described in words; `hype.js` was written from that
-description and tried against a stand-in built from it. It has not been run against Hype itself yet, so the first
-Refresh on a computer signed in to Hype is its real test. What the description says, and the reader relies on:
+description and tried against a stand-in built from it. Version 1.2 was then run against Hype itself: the sales
+lines came out equal to Hype's own export; the products did not, because Hype draws that list empty, with
+"0 от 0" under it, before its data arrives. Version 1.3 waits for the page's requests to come back and the rows to
+stop changing before it believes an empty list; that has been tried against the stand-in only. What the reader
+relies on:
 
 - **Hype's address.** `manifest.json` names `http://*.athype.net/*`: Hype's own servers, on any port. The
   restaurant's own server is not named anywhere in this project.
@@ -31,6 +34,11 @@ Refresh on a computer signed in to Hype is its real test. What the description s
 - **The products** are the Products page (`#/back-office/products-section/products`), twenty to a screen.
 - **Under both lists** sits the same group: a counter such as `1 - 50 от 125` and the buttons "Назад" and
   "Напред", each switched off at its end of the list.
+
+- **Which Hype tab.** Hype may be open in several tabs, and a tab that is loaded afresh loses what somebody was
+  typing in it. So the station keeps to one tab: the one it read last time, to begin with the one opened first.
+  That tab shows a small mark in its corner, "Komat station reads this tab", with a button "Not this tab" that
+  sends the station to another Hype tab.
 
 The lists are found by Angular Material's names where the page has them (`mat-row`, `.mat-paginator-range-label`)
 and otherwise by what the page says about itself: table rows and cells, the buttons' names, the counter's

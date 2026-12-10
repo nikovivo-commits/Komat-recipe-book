@@ -12,6 +12,8 @@
   const price = (v) => { const n = parseFloat(String(v || '').replace(',', '.')); return n > 0 ? n : 0; };
   const WAITERS = [['Mila', 1.25, 1.2], ['Boris', 0.9, 1.0], ['Yana', 1.1, 1.1], ['Petar', 0.8, 0.9], ['Elena', 1.0, 1.0], ['Dara', 1.05, 0.8]];   /* name, how well they sell drinks, how many tables they take */
   const DAYS = 120, BASE = [20, 24, 28, 34, 50, 56, 32];   /* bills on a usual Monday … Sunday */
+  /* what the hotel's guests are given in the morning, with no price */
+  const BREAKFAST = [['Breakfast plate', 'Breakfast'], ['Omelette', 'Breakfast'], ['Yoghurt and granola', 'Breakfast'], ['Eggs on toast', 'Breakfast'], ['Breakfast coffee', 'Breakfast'], ['Breakfast tea', 'Breakfast'], ['Breakfast juice', 'Breakfast'], ['Pastry basket', 'Breakfast']];
 
   K.demoSeed = function (docs, house) {
     const R0 = rng(20260101), now = Date.now(), day = (n) => K.day(n);
@@ -73,6 +75,17 @@
         many(pools.hots, covers * (lunch ? 0.6 : 0.25), 0.85);
         /* now and then something is rung up and taken off again */
         if (r() < 0.03) { const x = pick(pools.Starters, r); if (x) { rows.push([at(0.3), id, x.name, 1, x.price, who[0], '', x.cat, table, pay]); rows.push([at(0.35), id, x.name, -1, -x.price, who[0], '', x.cat, table, pay]); } }
+      }
+      /* the hotel's guests have breakfast in the morning: rung up with no price, the hotel pays at the end of the
+         month. Its own dice, so the evening's bills stay the same. */
+      const rb = rng(hash(ds + 'breakfast')), rooms = 5 + Math.floor(rb() * 8) + (wd >= 4 ? 3 : 0);
+      for (let b = 0; b < rooms; b++) {
+        const m = 7 * 60 + 10 + Math.floor(rb() * 215), t = pad(Math.floor(m / 60)) + ':' + pad(m % 60), id = String(20000 + idx * 100 + 80 + b), got = {};
+        for (let g = rb() < 0.3 ? 1 : 2; g > 0; g--) {
+          [BREAKFAST[Math.floor(rb() * 4)], BREAKFAST[4 + Math.floor(rb() * 3)]].concat(rb() < 0.35 ? [BREAKFAST[7]] : []).forEach((x) => {
+            if (got[x[0]]) got[x[0]][3] += 1; else { got[x[0]] = [t, id, x[0], 1, 0, team[0][0], 'Hotel', x[1], '', '']; rows.push(got[x[0]]); }
+          });
+        }
       }
       return rows.sort((a, b) => { const x = a[0] < '05:00' ? '3' + a[0] : a[0], y = b[0] < '05:00' ? '3' + b[0] : b[0]; return x.localeCompare(y); });
     }

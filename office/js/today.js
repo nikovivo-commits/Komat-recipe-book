@@ -46,12 +46,28 @@
       tip: [String(hr).padStart(2, '0') + ':00 to ' + String((hr + 1) % 24).padStart(2, '0') + ':00', K.eur(hours[hr] / (per || 1)) + (per > 1 ? ' on average' : ''), bills ? K.num(bills[hr] / (per || 1)) + (per > 1 ? ' bills opened on average' : bills[hr] === 1 ? ' bill opened' : ' bills opened') : ''].filter(Boolean) }));
   };
 
+  /* ---------- the hotel's breakfast, and what else went out with no price ---------- */
+  K.things = (n) => K.num(n) + (n === 1 ? ' thing' : ' things');
+  /* what was given, most first: [{name, qty, cost}], from a day's {name: [qty, cost]} or a stretch's {name: {…}} */
+  K.givenList = (items) => Object.keys(items || {}).map((n) => (Array.isArray(items[n]) ? { name: n, qty: items[n][0], cost: items[n][1] || 0 } : items[n]))
+    .filter((x) => x.qty > 0).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+  K.givenBars = (list, withCost) => C.bars(list.map((x) => ({ name: x.name, value: x.qty, note: withCost && x.cost ? 'cost ' + K.eur(x.cost, 2) : '',
+    tip: [x.name, K.num(x.qty) + ' given', withCost && x.cost ? 'Cost ' + K.eur(x.cost, 2) + ' by Hype’s cost prices' : ''].filter(Boolean) })), { fmt: K.num });
+  /* a line of words for what had no price outside the breakfast hours */
+  K.giftNote = function (g, money) {
+    const list = K.givenList(g.items);
+    return h('p', { class: 'o-note span' }, K.icon('alert'), h('span', null,
+      h('b', null, g.qty === 1 ? 'One thing was rung up with no price' : K.num(g.qty) + ' things were rung up with no price'),
+      ' outside the breakfast hours' + (g.cost ? ', cost ' + money(g.cost) : '') + ': ' + list.slice(0, 6).map((x) => x.name + (x.qty !== 1 ? ' × ' + K.num(x.qty) : '')).join(', ') + (list.length > 6 ? ' and ' + (list.length - 6) + ' more' : '') + '. They add nothing to the takings.'));
+  };
+
   /* the day in words, to paste into a message */
   function report(d) {
     const k = K.kindsOfDay(d), usual = K.usual(d.day), lines = [];
     lines.push('Komat · ' + longDate(d.day));
     lines.push('Takings: ' + K.eur(d.total) + ' (' + K.eur(K.net(d.total)) + ' without VAT)' + (usual ? ' · a usual ' + K.prettyDate(d.day, { weekday: 'long' }) + ' is ' + K.eur(usual) : ''));
     lines.push('Bills: ' + d.bills + ' · average ' + K.eur(d.bills ? d.total / d.bills : 0));
+    if (d.x.bf && d.x.bf.qty > 0) lines.push('Hotel breakfast: ' + K.things(d.x.bf.qty) + ' on ' + d.x.bf.bills + (d.x.bf.bills === 1 ? ' bill' : ' bills') + (d.x.bf.cost ? ' · cost ' + K.eur(d.x.bf.cost, 2) : ''));
     if (d.total > 0) lines.push('Food ' + K.eur(k.food) + ' (' + K.pct((k.food / d.total) * 100, 0) + ') · Drinks ' + K.eur(k.drink) + ' (' + K.pct((k.drink / d.total) * 100, 0) + ')' + (k.other > 0.5 ? ' · Other ' + K.eur(k.other) : ''));
     if (d.x.ops.length) { lines.push(''); lines.push('Waiters'); d.x.ops.forEach((o) => lines.push('- ' + o[0] + ': ' + K.eur(o[1]) + ' · ' + o[2] + ' bills · average ' + K.eur(o[2] ? o[1] / o[2] : 0))); }
     const top = topBills(d).slice(0, 3);
@@ -101,9 +117,9 @@
       h('span', { class: 'o-hero-n' }, K.eur(K.net(d.total)) + ' without VAT')));
     const best = d.x.hours.indexOf(Math.max.apply(null, d.x.hours));
     body.append(h('div', { class: 'o-tiles' },
-      C.tile('Bills', K.num(d.bills)),
+      C.tile('Bills', K.num(d.bills), null, d.x.zb ? '+ ' + K.num(d.x.zb) + ' with nothing to pay' : ''),
       C.tile('Average bill', K.eur(avg)),
-      C.tile('Things per bill', K.num(d.bills ? d.qty / d.bills : 0)),
+      C.tile('Things per bill', K.num(d.bills ? K.soldQty(d) / d.bills : 0)),
       C.tile('Busiest hour', d.x.hours[best] > 0 ? String(best).padStart(2, '0') + ':00' : '–', null, d.x.hours[best] > 0 ? K.eur(d.x.hours[best]) : '')));
 
     const grid = h('div', { class: 'o-grid' });
@@ -137,6 +153,19 @@
     const pays = Object.keys(d.x.pay || {}).map((n) => ({ name: n, value: d.x.pay[n] })).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
     if (pays.length > 1) grid.append(C.card('t-pay', 'How the guests paid', '', C.bars(pays.map((p) => ({ name: p.name, value: p.value, tip: [p.name, K.eur(p.value), K.pct(d.total ? (p.value / d.total) * 100 : 0, 0) + ' of the day'] })), { fmt: K.eur }),
       { head: ['Paid by', 'Sum'], num: [1], rows: pays.map((p) => [p.name, K.eur(p.value)]) }));
+
+    /* the hotel guests' breakfast: rung up with no price in the morning, paid by the hotel at the end of the month */
+    const bf = d.x.bf;
+    if (bf && bf.qty > 0) {
+      const list = K.givenList(bf.items), money = bf.cost != null && bf.cost > 0;
+      grid.append(C.card('t-bf', 'Hotel breakfast', 'Rung up with no price between ' + K.bfSpan() + '. The hotel pays for it, not the guest.',
+        h('div', { class: 'stack' },
+          h('div', { class: 'o-tiles' }, C.tile('Things given', K.num(bf.qty)), C.tile('Bills', K.num(bf.bills)), money ? C.tile('What it cost', K.eur(bf.cost, 2), null, 'by Hype’s cost prices') : null),
+          K.givenBars(list.slice(0, ui.bfAll ? 60 : 8), money),
+          list.length > 8 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.bfAll = !ui.bfAll; K.render(); } }, ui.bfAll ? 'Show the first eight' : 'Show all ' + list.length) : null),
+        { head: ['Article', 'Given'].concat(money ? ['Cost'] : []), num: [1, 2], rows: list.map((x) => [x.name, K.num(x.qty)].concat(money ? [K.eur(x.cost, 2)] : [])) }));
+    }
+    if (d.x.gift && d.x.gift.qty > 0) grid.append(K.giftNote(d.x.gift, (v) => K.eur(v, 2)));
 
     /* what came off the bills again (a line with a minus: a void or a return), and who rang it */
     if (d.voids) {

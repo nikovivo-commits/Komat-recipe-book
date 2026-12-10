@@ -174,6 +174,10 @@ button.ch-row:hover .ch-name { text-decoration: underline; text-decoration-color
 .o-meters { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .o-meter { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
 .o-meters.one .o-meter, .o-card > .o-meter { padding: 0; border: 0; border-radius: 0; background: none; }
+/* figures inside a card stand on the card itself: no box within the box */
+.o-card .o-tiles { gap: 12px 18px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.o-card .o-tile { padding: 0; border: 0; border-radius: 0; background: none; }
+.o-card .o-tile-v { font-size: 1.3rem; }
 .o-meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .o-meter-v { font: 800 2rem/1 var(--sans); font-variant-numeric: tabular-nums; }
 .o-meters.one .o-meter-v { font-size: 1.5rem; }

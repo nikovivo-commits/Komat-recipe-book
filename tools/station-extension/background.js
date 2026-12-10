@@ -23,10 +23,27 @@ async function run() {
    servers, whichever of them the restaurant's is. */
 const scriptsFor = (file) => ((chrome.runtime.getManifest().content_scripts || []).find((c) => (c.js || []).includes(file)) || {}).matches || [];
 const HYPE = scriptsFor('hype.js'), BOOKS = scriptsFor('app.js');
-async function startHype(msg) {
+/* Which Hype tab. Hype may be open in several: one left for this job, others where somebody works, and a tab that
+   is loaded afresh under somebody's hands loses what they were typing. So the go-between keeps to one tab for as
+   long as it is open: the one it read last time, and to begin with the one that was opened first. That tab shows
+   a small mark (hype.js), with a button that sends the station to another tab. */
+const kept = () => new Promise((ok) => chrome.storage.local.get('hype', (v) => ok((v && v.hype) || {})));
+const keep = (v) => new Promise((ok) => chrome.storage.local.set({ hype: v }, ok));
+async function hypeTab() {
   const tabs = await chrome.tabs.query({ url: HYPE });
   if (!tabs.length) return { error: 'No Hype tab is open on the restaurant computer.' };
-  const tab = tabs.find((t) => /back-office/.test(t.url || '')) || tabs[0];
+  const st = await kept(), not = (st.not || []).filter((id) => tabs.some((t) => t.id === id));
+  const same = tabs.find((t) => t.id === st.tab);
+  if (same) return { tab: same };
+  const free = tabs.filter((t) => !not.includes(t.id)).sort((a, b) => a.id - b.id);
+  if (!free.length) return { error: 'Every Hype tab on the restaurant computer was told not to be read. Open one more Hype tab and leave it for the station.' };
+  await keep({ tab: free[0].id, not: not });
+  return { tab: free[0] };
+}
+async function startHype(msg) {
+  const pick = await hypeTab();
+  if (pick.error) return { error: pick.error };
+  const tab = pick.tab;
   await chrome.tabs.reload(tab.id);
   for (let i = 0; i < 60; i++) { await wait(500); const t = await chrome.tabs.get(tab.id); if (t.status === 'complete' && i > 1) break; }
   await wait(1500);
@@ -49,6 +66,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (msg.type === 'hype-progress' || msg.type === 'hype-done') toBooks(msg);
+  /* a Hype tab asks whether it is the one the station reads, to show its mark */
+  if (msg.type === 'hype-mine') { kept().then((st) => reply({ mine: !!(sender.tab && sender.tab.id === st.tab) }), () => reply({ mine: false })); return true; }
+  /* "Not this tab", pressed on the mark: the station reads another Hype tab from now on */
+  if (msg.type === 'hype-not-this') {
+    kept().then((st) => { const id = sender.tab && sender.tab.id, not = (st.not || []).filter((x) => x !== id); if (id != null) not.push(id); return keep({ tab: st.tab === id ? null : st.tab, not: not.slice(-40) }); }).then(() => reply(true), () => reply(false));
+    return true;
+  }
   /* the Hype tab asks for a pause: this go-between keeps the time, because Chrome slows the clocks of a tab
      nobody is looking at */
   if (msg.type === 'hype-wait') { setTimeout(() => reply(true), Math.max(0, Math.min(+msg.ms || 0, 20000))); return true; }

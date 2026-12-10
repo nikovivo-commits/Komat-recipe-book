@@ -92,7 +92,7 @@
       h('p', { class: 'muted' }, fire ? (K.me.name || 'You') + ' · ' + K.Fire.roleName(K.me.role) + (K.me.email ? ' · ' + K.me.email : '') : K.demo ? 'The demo: made-up numbers, kept in this browser only.' : 'This copy keeps everything on this device.'),
       K.canEdit() ? link('upload', 'Bring in sales from Hype', days.length ? days.length + ' days in the book, the last one ' + K.prettyDate(days[days.length - 1], { day: 'numeric', month: 'long' }) : 'Nothing brought in yet', () => { ui.imp = null; K.go('import'); }) : null,
       K.canEdit() || K.hasStation() ? link('monitor', 'The restaurant computer', K.hasStation() ? 'Answers Refresh: it reads the sales and the stock off Hype when a manager asks' : 'Not set up yet. With it, Refresh on any phone reads the sales and the stock off Hype', open('station')) : null,
-      K.canEdit() ? link('sliders', 'VAT, the day’s end and the cost targets', 'VAT ' + K.pct(+D.office.vat || 0) + ' · the day turns at ' + String(+D.office.dayStart || 0).padStart(2, '0') + ':00 · food ' + K.pct(+D.office.foodTarget || 0) + ', drinks ' + K.pct(+D.office.drinkTarget || 0), open('settings', { at: 'numbers' })) : null,
+      K.canEdit() ? link('sliders', 'VAT, the day’s end, the breakfast hours and the cost targets', 'VAT ' + K.pct(+D.office.vat || 0) + ' · the day turns at ' + String(+D.office.dayStart || 0).padStart(2, '0') + ':00 · hotel breakfast ' + K.bfHours().map((x) => String(x).padStart(2, '0') + ':00').join(' to ') + ' · food ' + K.pct(+D.office.foodTarget || 0) + ', drinks ' + K.pct(+D.office.drinkTarget || 0), open('settings', { at: 'numbers' })) : null,
       K.canEdit() ? link('plate', 'Food or drink', 'Which articles count as food, as drinks, or as neither', open('kinds', { q: '' })) : null,
       K.canEdit() ? link('coins', 'Cost prices', Object.keys(D.costs).length + ' drinks have one', open('costedit', { q: '' })) : null,
       fire ? link('team', 'Who can open the back office', office.length ? office.map((id) => D.members[id].name || 'No name').join(', ') : 'The owner and the managers', open('settings', { at: 'people' })) : null,
@@ -120,23 +120,24 @@
     }, K.writeFailed);
   }
 
-  /* VAT, the hour the day turns over, the cost targets */
+  /* VAT, the hour the day turns over, the hours of the hotel's breakfast, the cost targets */
   function numbers(S) {
-    if (!S.f) S.f = { vat: String(+D.office.vat || 0), dayStart: String(+D.office.dayStart || 0), foodTarget: String(+D.office.foodTarget || 0), drinkTarget: String(+D.office.drinkTarget || 0) };
+    if (!S.f) S.f = { vat: String(+D.office.vat || 0), dayStart: String(+D.office.dayStart || 0), foodTarget: String(+D.office.foodTarget || 0), drinkTarget: String(+D.office.drinkTarget || 0), bfFrom: String(K.bfHours()[0]), bfTo: String(K.bfHours()[1]) };
     const f = S.f, back = () => { ui.sheet = S.from ? null : { type: 'settings' }; K.render(); };
     const box = (label, key, hint, attrs) => K.field(label, h('input', Object.assign({ class: 'input mono', id: 'on-' + key, inputmode: 'decimal', value: f[key], oninput: (e) => { f[key] = e.target.value; } }, attrs || {})), hint);
     const save = (e) => {
       e.preventDefault();
-      const vat = num(f.vat), ds = num(f.dayStart), ft = num(f.foodTarget), dt = num(f.drinkTarget);
+      const vat = num(f.vat), ds = num(f.dayStart), ft = num(f.foodTarget), dt = num(f.drinkTarget), b1 = num(f.bfFrom), b2 = num(f.bfTo), was = K.bfHours();
       if (vat == null || vat < 0 || vat > 40) { S.err = 'The VAT is a number between 0 and 40.'; K.render(); return; }
       if (ds == null || ds < 0 || ds > 12 || ds % 1) { S.err = 'The hour the day ends is a whole hour between 0 and 12.'; K.render(); return; }
       if (!(ft > 0 && ft < 100) || !(dt > 0 && dt < 100)) { S.err = 'A target is a number between 1 and 99.'; K.render(); return; }
-      const moved = ds !== (+D.office.dayStart || 0);
-      K.saveOffice({ vat: vat, dayStart: ds, foodTarget: ft, drinkTarget: dt });
+      if (b1 == null || b2 == null || b1 % 1 || b2 % 1 || b1 < 0 || b2 > 24 || b1 >= b2) { S.err = 'The breakfast hours are two whole hours, the first before the second: 7 and 11.'; K.render(); return; }
+      const moved = ds !== (+D.office.dayStart || 0) || b1 !== was[0] || b2 !== was[1];
+      K.saveOffice({ vat: vat, dayStart: ds, foodTarget: ft, drinkTarget: dt, bfFrom: b1, bfTo: b2 });
       if (moved && K.daysList().length) {
         /* the same lines now fall into other days: sum them all again */
         ui.sheet = { type: 'settings', msg: 'Working the days out again…', busy: true }; K.render();
-        K.rebuildDays().then((n) => { if (ui.sheet && ui.sheet.type === 'settings') { ui.sheet.busy = false; ui.sheet.msg = 'Saved. ' + n + ' days worked out again with the new hour.'; K.render(); } }, K.writeFailed);
+        K.rebuildDays().then((n) => { if (ui.sheet && ui.sheet.type === 'settings') { ui.sheet.busy = false; ui.sheet.msg = 'Saved. ' + n + ' days worked out again with the new hours.'; K.render(); } }, K.writeFailed);
         return;
       }
       K.toast('Saved');
@@ -145,6 +146,8 @@
     return K.sheet('The numbers behind the numbers', h('form', { class: 'stack', onsubmit: save },
       box('VAT in Hype’s prices, %', 'vat', 'What is taken off the sales before a cost is worked out. 20 in a restaurant in Bulgaria.'),
       box('The day ends at, hour', 'dayStart', 'A bill rung up after midnight and before this hour belongs to the evening before. 5 means five in the morning.', { inputmode: 'numeric' }),
+      h('div', { class: 'two' }, box('Hotel breakfast from, hour', 'bfFrom', null, { inputmode: 'numeric' }), box('to, hour', 'bfTo', null, { inputmode: 'numeric' })),
+      h('p', { class: 'hint' }, 'What Hype rings up with no price between these two hours is counted as the hotel guests’ breakfast. 7 and 11 mean from seven to eleven in the morning.'),
       h('div', { class: 'two' }, box('Food cost target, %', 'foodTarget'), box('Beverage cost target, %', 'drinkTarget')),
       h('p', { class: 'hint' }, 'The meters on the Costs page turn orange up to three points over a target, and red beyond that.'),
       S.err ? h('p', { class: 'banner bad', role: 'alert' }, S.err) : null,

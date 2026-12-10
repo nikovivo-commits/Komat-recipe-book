@@ -113,13 +113,14 @@
     const withCost = list.filter((d) => d.x.cost != null);
     if (withCost.length) {
       const hk = { food: [0, 0], drink: [0, 0], other: [0, 0] };
-      Object.keys(a.items).forEach((n) => { const it = a.items[n]; if (it.cost) { const k = hk[K.kindOf(n, it.cat)]; k[0] += it.cost; k[1] += it.total; } });
+      /* the cost of what was sold at a price: the hotel's breakfast and what was given free bring no sales in Hype */
+      Object.keys(a.items).forEach((n) => { const it = a.items[n]; if (it.cost) { const k = hk[K.kindOf(n, it.cat)]; k[0] += it.cost - (it.free || 0); k[1] += it.total; } });
       halves.push(h('section', { class: 'o-card' },
         h('div', { class: 'o-card-h' }, h('div', null, h('h2', null, 'By Hype’s cost prices'), h('p', { class: 'muted' }, 'The cost Hype wrote on each line it sold, ' + withCost.length + ' of ' + list.length + ' days'))),
         h('div', { class: 'o-meters one' },
           C.meter('Food', ratio(hk.food[0], K.net(hk.food[1])), +D.office.foodTarget || 30),
           C.meter('Drinks', ratio(hk.drink[0], K.net(hk.drink[1])), +D.office.drinkTarget || 25)),
-        h('p', { class: 'hint' }, 'Only as right as the delivery prices and recipes kept in Hype. It leaves out what was wasted, spilled or given away, so the real cost is this or higher.')));
+        h('p', { class: 'hint' }, 'Only as right as the delivery prices and recipes kept in Hype. It leaves out what was wasted, spilled or given away, and the hotel’s breakfast' + (a.bf.hasCost ? ' (' + K.eur(a.bf.cost) + ' in these days, on the Sales page)' : '') + ', so the real cost is this or higher.')));
     }
 
     /* what was bought */
