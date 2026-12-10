@@ -25,34 +25,47 @@
   };
   const dayCount = (from, to) => Math.round((K.parseYmd(to) - K.parseYmd(from)) / 86400000) + 1;
 
-  /* takings over the stretch: a column a day up to six weeks, a column a week up to four months, then a column a month */
-  function timeline(P) {
+  /* the stretch cut into columns: a day each up to six weeks, a week each up to four months, then a month each */
+  function buckets(P) {
     const n = dayCount(P.from, P.to), out = [];
     if (n <= 42) {
       for (let i = 0; i < n; i++) {
         const ds = shift(P.from, i), d = D.days[ds], dt = K.parseYmd(ds);
-        out.push({ label: K.prettyDate(ds, { weekday: 'short', day: 'numeric', month: 'short' }), short: n <= 10 ? K.prettyDate(ds, { weekday: 'short' }) : String(dt.getDate()) + (dt.getDate() === 1 || i === 0 ? ' ' + K.prettyDate(ds, { month: 'short' }) : ''), value: d ? d.total : 0, monday: dt.getDay() === 1,
-          tip: [K.prettyDate(ds, { weekday: 'long', day: 'numeric', month: 'long' }), d ? K.eur(d.total) : 'Not in the book', d ? d.bills + ' bills, average ' + K.eur(d.bills ? d.total / d.bills : 0) : ''].filter(Boolean) });
+        out.push({ days: d ? [d] : [], long: K.prettyDate(ds, { weekday: 'long', day: 'numeric', month: 'long' }), label: K.prettyDate(ds, { weekday: 'short', day: 'numeric', month: 'short' }),
+          short: n <= 10 ? K.prettyDate(ds, { weekday: 'short' }) : String(dt.getDate()) + (dt.getDate() === 1 || i === 0 ? ' ' + K.prettyDate(ds, { month: 'short' }) : ''), monday: dt.getDay() === 1 });
       }
-      return { cols: out, unit: 'day', show: n <= 10 ? () => true : (d, i) => d.monday || i === 0 };
+      return { list: out, unit: 'day', show: n <= 10 ? () => true : (d, i) => d.monday || i === 0 };
     }
     const byMonth = n > 130, groups = {};
-    K.daysIn(P.from, P.to).forEach((d) => {
-      const dt = K.parseYmd(d.day), key = byMonth ? d.day.slice(0, 7) : K.ymd(K.mondayOf(dt));
-      const g = groups[key] || (groups[key] = { key: key, total: 0, bills: 0, n: 0 });
-      g.total += d.total; g.bills += d.bills; g.n++;
-    });
+    K.daysIn(P.from, P.to).forEach((d) => { const key = byMonth ? d.day.slice(0, 7) : K.ymd(K.mondayOf(K.parseYmd(d.day))); (groups[key] = groups[key] || []).push(d); });
     /* every week or month of the stretch is there, an empty one too */
     const keys = [];
     if (byMonth) { const a = K.parseYmd(P.from), b = K.parseYmd(P.to); for (let m = new Date(a.getFullYear(), a.getMonth(), 1); m <= b; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) keys.push(K.ymd(m).slice(0, 7)); }
     else for (let m = K.mondayOf(K.parseYmd(P.from)); K.ymd(m) <= P.to; m = K.addDays(m, 7)) keys.push(K.ymd(m));
     keys.forEach((key) => {
-      const g = groups[key] || { total: 0, bills: 0, n: 0 };
       const label = byMonth ? K.parseYmd(key + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Week of ' + K.prettyDate(key, { day: 'numeric', month: 'short' });
-      out.push({ label: label, short: byMonth ? K.parseYmd(key + '-01').toLocaleDateString('en-GB', { month: 'short' }) : K.prettyDate(key, { day: 'numeric', month: 'short' }), value: g.total,
-        tip: [label, K.eur(g.total), g.n + (g.n === 1 ? ' day' : ' days') + ' in the book' + (g.n ? ', ' + K.eur(g.total / g.n) + ' a day' : '')] });
+      out.push({ days: groups[key] || [], long: label, label: label, short: byMonth ? K.parseYmd(key + '-01').toLocaleDateString('en-GB', { month: 'short' }) : K.prettyDate(key, { day: 'numeric', month: 'short' }) });
     });
-    return { cols: out, unit: byMonth ? 'month' : 'week', show: byMonth ? () => true : (d, i) => i % Math.ceil(out.length / 6) === 0 };
+    return { list: out, unit: byMonth ? 'month' : 'week', show: byMonth ? () => true : (d, i) => i % Math.ceil(out.length / 6) === 0 };
+  }
+  const sumOf = (days, f) => days.reduce((s, d) => s + f(d), 0);
+  const unitName = (B) => (B.unit === 'day' ? 'Day' : B.unit === 'week' ? 'Week' : 'Month');
+  /* takings over the stretch */
+  function timeline(B) {
+    return B.list.map((b) => {
+      const total = sumOf(b.days, (d) => d.total), bills = sumOf(b.days, (d) => d.bills), n = b.days.length;
+      return { label: b.label, short: b.short, value: total, monday: b.monday,
+        tip: B.unit === 'day' ? [b.long, n ? K.eur(total) : 'Not in the book', n ? bills + ' bills, average ' + K.eur(bills ? total / bills : 0) : ''].filter(Boolean)
+          : [b.label, K.eur(total), n + (n === 1 ? ' day' : ' days') + ' in the book' + (n ? ', ' + K.eur(total / n) + ' a day' : '')] };
+    });
+  }
+  /* the hotel's breakfast over the stretch: the things given, column by column */
+  function breakfast(B) {
+    return B.list.map((b) => {
+      const g = b.days.filter((d) => d.x.bf && d.x.bf.qty > 0), qty = sumOf(g, (d) => d.x.bf.qty), bills = sumOf(g, (d) => d.x.bf.bills), cost = sumOf(g, (d) => d.x.bf.cost || 0);
+      return { label: b.label, short: b.short, value: qty, monday: b.monday, bills: bills, cost: cost,
+        tip: [b.long, !b.days.length ? 'Not in the book' : qty ? K.things(qty) + ' given' : 'No breakfast rung up', qty ? bills + (bills === 1 ? ' bill' : ' bills') + (cost ? ' · cost ' + K.eur(cost, 2) : '') : '', B.unit !== 'day' && g.length ? g.length + (g.length === 1 ? ' day' : ' days') + ' with breakfast' : ''].filter(Boolean) };
+    });
   }
 
   K.V.sales = function () {
@@ -75,7 +88,7 @@
     body.append(h('div', { class: 'o-tiles' },
       C.tile('Takings', K.eur(a.total), cmp && cmp.days === a.days ? C.versus(a.total, cmp.total, 'on ' + P.before) : null, K.eur(K.net(a.total)) + ' without VAT'),
       C.tile('An average day', K.eur(perDay), cmp ? C.versus(perDay, perDayB, 'on ' + P.before) : null),
-      C.tile('Bills', K.num(a.bills), cmp ? C.versus(a.bills / a.days, cmp.bills / cmp.days, 'a day') : null),
+      C.tile('Bills', K.num(a.bills), cmp ? C.versus(a.bills / a.days, cmp.bills / cmp.days, 'a day') : null, a.zb ? '+ ' + K.num(a.zb) + ' with nothing to pay' : ''),
       C.tile('Average bill', K.eur(a.avg), cmp ? C.versus(a.avg, cmp.avg, 'on ' + P.before) : null)));
     /* today is not missing until it is over: its file comes after closing */
     const due = span - (P.to === K.bizDay() && !D.days[P.to] ? 1 : 0);
@@ -85,10 +98,10 @@
     body.append(grid);
 
     /* over time */
-    const tl = timeline(P);
+    const B = buckets(P), tl = { cols: timeline(B), unit: B.unit, show: B.show };
     grid.append(wide(C.card('s-time', 'Takings', tl.unit === 'day' ? 'Day by day' : tl.unit === 'week' ? 'Week by week, Monday to Sunday' : 'Month by month',
       C.columns(tl.cols, { fmt: K.eur, showLabel: tl.show }),
-      { head: [tl.unit === 'day' ? 'Day' : tl.unit === 'week' ? 'Week' : 'Month', 'Takings'], num: [1], rows: tl.cols.map((c) => [c.label, c.tip[1]]) })));
+      { head: [unitName(B), 'Takings'], num: [1], rows: tl.cols.map((c) => [c.label, c.tip[1]]) })));
 
     /* which days are the best */
     const wd = a.wd.map((w, i) => ({ i: i, avg: w.n ? w.total / w.n : 0, n: w.n, bills: w.n ? w.bills / w.n : 0 })), bestWd = wd.slice().sort((x, y) => y.avg - x.avg)[0];
@@ -114,6 +127,25 @@
     /* what came off the bills again over the stretch: worth a look when it grows */
     if (a.voids) grid.append(wide(h('p', { class: 'o-note' }, K.icon('alert'), h('span', null, h('b', null, a.voids === 1 ? 'One line was taken back off a bill' : K.num(a.voids) + ' lines were taken back off bills'),
       ', worth ' + K.eur(Math.abs(a.voidSum)) + (a.total ? ' (' + K.pct((Math.abs(a.voidSum) / a.total) * 100, 1) + ' of the takings)' : '') + '. The table of the waiters says who rang them.'))));
+
+    /* The hotel guests' breakfast: rung up with no price in the morning, paid by the hotel at the end of the month.
+       Here it is counted over the stretch, to set against what the hotel pays. */
+    if (a.bf.qty > 0) {
+      const g = a.bf, list = K.givenList(g.items), money = g.hasCost && g.cost > 0, cols = breakfast(B);
+      grid.append(wide(C.card('s-bf', 'Hotel breakfast', 'Rung up with no price between ' + K.bfSpan() + ', on ' + g.days + ' of these ' + a.days + ' days. The hotel pays for it, not the guest.',
+        h('div', { class: 'stack' },
+          h('div', { class: 'o-tiles' },
+            C.tile('Things given', K.num(g.qty)),
+            C.tile('A breakfast day', K.num(g.qty / g.days), null, K.num(g.bills / g.days) + (g.bills === g.days ? ' bill' : ' bills')),
+            C.tile('Bills', K.num(g.bills)),
+            money ? C.tile('What it cost', K.eur(g.cost), null, K.eur(g.cost / g.days, 2) + ' a day, by Hype’s cost prices') : null),
+          C.columns(cols, { fmt: K.num, showLabel: B.show }),
+          h('span', { class: 'label' }, 'What was given'),
+          K.givenBars(list.slice(0, ui.bfAll ? 80 : 10), money),
+          list.length > 10 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.bfAll = !ui.bfAll; K.render(); } }, ui.bfAll ? 'Show the first ten' : 'Show all ' + list.length) : null),
+        { head: [unitName(B), 'Things given', 'Bills'].concat(money ? ['Cost'] : []), num: [1, 2, 3], rows: cols.map((c) => [c.label, K.num(c.value), String(c.bills)].concat(money ? [K.eur(c.cost, 2)] : [])) })));
+    }
+    if (a.gift.qty > 0) grid.append(K.giftNote(a.gift, K.eur));
 
     /* each waiter */
     if (a.ops.length) {

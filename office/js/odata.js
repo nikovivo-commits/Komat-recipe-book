@@ -18,8 +18,8 @@
   K.officeOK = () => K.mode !== 'firebase' || !!(K.me && K.OFFICE_ROLES.includes(K.me.role));
 
   /* VAT in the prices Hype rings up; the hour a business day turns over (a bill at 01:30 belongs to the evening
-     before); the cost targets the meters are read against */
-  const DEF = { vat: 20, dayStart: 5, foodTarget: 30, drinkTarget: 25 };
+     before); the cost targets the meters are read against; the hours of the hotel's breakfast */
+  const DEF = { vat: 20, dayStart: 5, foodTarget: 30, drinkTarget: 25, bfFrom: 7, bfTo: 11 };
   Object.assign(D, {
     days: {}, daysLoaded: false, span: 0, rows: {}, events: [], eventsLoaded: false, money: {}, purchases: [], counts: [],
     office: Object.assign({}, DEF), kinds: {}, costs: {}, importMaps: {}, officeLoaded: false,
@@ -78,8 +78,17 @@
      are fetched when a bill is opened. */
   const R = { t: 0, bill: 1, item: 2, qty: 3, total: 4, op: 5, cust: 6, cat: 7, table: 8, pay: 9, cost: 10 };
   K.ROW = R;
+  /* The hotel's breakfast. The guests of the hotel eat in the morning and do not pay at the table: the hotel pays
+     for them at the end of the month. In Hype their breakfast is rung up with no price. So a line with no price
+     between the two hours of Settings (07:00 to 11:00 unless changed) is counted as hotel breakfast, and a line
+     with no price at any other hour as given free. Neither adds to the takings; both are kept apart from what was
+     sold, so that the breakfast can be set against what the hotel pays. */
+  K.SUMV = 2;   /* the summary of a day as it is made now; an older one is summed again from its lines */
+  K.bfHours = function () { const a = +D.office.bfFrom, b = +D.office.bfTo; return a >= 0 && b > a && b <= 24 && !(a % 1) && !(b % 1) ? [a, b] : [DEF.bfFrom, DEF.bfTo]; };
+  K.bfSpan = function () { const x = K.bfHours(), two = (n) => String(n).padStart(2, '0') + ':00'; return two(x[0]) + ' and ' + two(x[1]); };
   K.summarise = function (day, rows) {
     const c = K.cents, ops = {}, bills = {}, items = {}, hours = new Array(24).fill(0), hb = new Array(24).fill(0), pay = {};
+    const bfh = K.bfHours(), given = () => ({ n: 0, qty: 0, cost: 0, bills: {}, items: {} }), bf = given(), gift = given();
     let total = 0, qty = 0, voids = 0, voidSum = 0, cost = 0, hasCost = false;
     rows.forEach((r) => {
       const t = String(r[R.t] || ''), bill = String(r[R.bill] || ''), item = String(r[R.item] || ''), q = +r[R.qty] || 0, sum = +r[R.total] || 0, op = String(r[R.op] || '') || 'No name';
@@ -87,11 +96,20 @@
       if (sum < 0 || q < 0) { voids++; voidSum += sum; }
       const hr = parseInt(t, 10);
       if (hr >= 0 && hr < 24) hours[hr] += sum;
+      /* rung up with no price; one taken off again carries a minus and takes itself off the count */
+      const nil = sum === 0 && q !== 0;
+      if (nil) {
+        const g = hr >= bfh[0] && hr < bfh[1] ? bf : gift, gi = g.items[item] || (g.items[item] = [0, 0]);
+        if (q > 0) { g.n++; g.bills[bill] = 1; }
+        g.qty += q; gi[0] += q;
+        if (r[R.cost] != null && r[R.cost] !== '') { g.cost += +r[R.cost] || 0; gi[1] += +r[R.cost] || 0; }
+      }
       let b = bills[bill];
       if (!b) { b = bills[bill] = { id: bill, total: 0, n: 0, op: op, t: t, cust: String(r[R.cust] || ''), table: String(r[R.table] || ''), pay: String(r[R.pay] || '') }; if (hr >= 0 && hr < 24) hb[hr]++; }
       b.total += sum; b.n++;
       const o = ops[op] || (ops[op] = { total: 0, bills: {}, lines: 0, qty: 0, drink: 0, voids: 0 });
-      o.total += sum; o.bills[bill] = 1; o.lines++; o.qty += q;
+      o.total += sum; o.bills[bill] = 1; o.lines++;
+      if (!nil) o.qty += q;
       if (K.kindOf(item, r[R.cat]) === 'drink') o.drink += sum;
       if (sum < 0 || q < 0) o.voids++;
       const it = items[item] || (items[item] = [0, 0, String(r[R.cat] || ''), 0]);
@@ -100,17 +118,27 @@
     });
     const bl = Object.keys(bills).map((k) => bills[k]);
     bl.forEach((b) => { if (b.pay) pay[b.pay] = c((pay[b.pay] || 0) + b.total); });
+    /* A bill that came to nothing (a hotel guest's breakfast, a bill taken back whole) is not counted with the
+       bills: it would pull the average bill down without a guest having paid less. */
+    const paid = (b) => Math.abs(b.total) >= 0.005, paying = bl.filter(paid).length;
+    const keep = (g) => {
+      if (!g.n) return null;
+      const its = {};
+      Object.keys(g.items).forEach((n) => { if (g.items[n][0] > 0) its[n] = hasCost ? [c(g.items[n][0]), c(g.items[n][1])] : [c(g.items[n][0])]; });
+      return { n: g.n, qty: c(g.qty), bills: Object.keys(g.bills).length, cost: hasCost ? c(g.cost) : null, items: its };
+    };
     /* the dearest things rung up: one line per article, by the price of one */
     const dear = Object.keys(items).filter((n) => items[n][0] > 0 && items[n][1] > 0).map((n) => [n, c(items[n][1] / items[n][0]), c(items[n][0])])
       .sort((a, b) => b[1] - a[1]).slice(0, 10);
     Object.keys(items).forEach((n) => { const it = items[n]; it[0] = c(it[0]); it[1] = c(it[1]); if (hasCost) it[3] = c(it[3]); else it.length = 3; });
     return {
-      day: day, total: c(total), bills: bl.length, lines: rows.length, qty: c(qty), voids: voids, voidSum: c(voidSum),
+      day: day, total: c(total), bills: paying, lines: rows.length, qty: c(qty), voids: voids, voidSum: c(voidSum),
       x: {
-        ops: Object.keys(ops).map((n) => [n, c(ops[n].total), Object.keys(ops[n].bills).length, ops[n].lines, c(ops[n].qty), c(ops[n].drink), ops[n].voids]).sort((a, b) => b[1] - a[1]),
+        ops: Object.keys(ops).map((n) => [n, c(ops[n].total), Object.keys(ops[n].bills).filter((k) => paid(bills[k])).length, ops[n].lines, c(ops[n].qty), c(ops[n].drink), ops[n].voids]).sort((a, b) => b[1] - a[1]),
         hours: hours.map(c), hb: hb,
         top: bl.sort((a, b) => b.total - a.total).slice(0, 12).map((b) => [b.id, c(b.total), b.op, b.t, b.n, b.cust, b.table]),
         dear: dear, items: items, pay: pay, cost: hasCost ? c(cost) : null,
+        bf: keep(bf), gift: keep(gift), zb: bl.length - paying, v: K.SUMV,
       },
     };
   };
@@ -122,10 +150,12 @@
     x = x || {};
     return {
       day: doc.day || doc.id, total: +doc.total || 0, bills: +doc.bills || 0, lines: +doc.lines || 0, qty: +doc.qty || 0, voids: +doc.voids || 0, voidSum: +doc.voidSum || 0, at: doc.at || 0, by: doc.by || '',
-      x: { ops: x.ops || [], hours: x.hours || new Array(24).fill(0), hb: x.hb || new Array(24).fill(0), top: x.top || [], dear: x.dear || [], items: x.items || {}, pay: x.pay || {}, cost: x.cost == null ? null : x.cost },
+      x: { ops: x.ops || [], hours: x.hours || new Array(24).fill(0), hb: x.hb || new Array(24).fill(0), top: x.top || [], dear: x.dear || [], items: x.items || {}, pay: x.pay || {}, cost: x.cost == null ? null : x.cost, bf: x.bf || null, gift: x.gift || null, zb: +x.zb || 0, v: +x.v || 1 },
     };
   }
   K.dayOf = (ds) => D.days[ds] || null;
+  /* the things of a day that were sold at a price: the breakfast and what was given free are left out */
+  K.soldQty = (d) => d.qty - (d.x.bf ? d.x.bf.qty : 0) - (d.x.gift ? d.x.gift.qty : 0);
   K.daysList = () => Object.keys(D.days).sort();
   K.lastDay = () => { const l = K.daysList(); return l.length ? l[l.length - 1] : ''; };
   K.daysIn = (from, to) => K.daysList().filter((d) => d >= from && d <= to).map((d) => D.days[d]);
@@ -144,11 +174,13 @@
   /* many days as one: totals, each waiter, each hour, each article, each weekday, the biggest bills */
   K.agg = function (list) {
     const a = { total: 0, bills: 0, lines: 0, qty: 0, voids: 0, voidSum: 0, days: list.length, food: 0, drink: 0, other: 0, cost: 0, costDays: 0,
-      hours: new Array(24).fill(0), hb: new Array(24).fill(0), items: {}, top: [], dear: {}, pay: {}, best: null, worst: null,
+      hours: new Array(24).fill(0), hb: new Array(24).fill(0), items: {}, top: [], dear: {}, pay: {}, best: null, worst: null, sold: 0, zb: 0,
+      bf: { days: 0, n: 0, qty: 0, bills: 0, cost: 0, hasCost: false, items: {} }, gift: { days: 0, n: 0, qty: 0, bills: 0, cost: 0, hasCost: false, items: {} },
       wd: [0, 1, 2, 3, 4, 5, 6].map(() => ({ total: 0, bills: 0, n: 0 })) };
     const ops = {};
     list.forEach((d) => {
       a.total += d.total; a.bills += d.bills; a.lines += d.lines; a.qty += d.qty; a.voids += d.voids; a.voidSum += d.voidSum;
+      a.sold += K.soldQty(d); a.zb += d.x.zb || 0;
       const k = K.kindsOfDay(d);
       a.food += k.food; a.drink += k.drink; a.other += k.other;
       if (d.x.cost != null) { a.cost += d.x.cost; a.costDays++; }
@@ -165,6 +197,18 @@
       Object.keys(d.x.items).forEach((n) => {
         const s = d.x.items[n], it = a.items[n] || (a.items[n] = { name: n, qty: 0, total: 0, cat: s[2] || '', cost: 0 });
         it.qty += s[0]; it.total += s[1]; it.cost += s[3] || 0;
+      });
+      /* the hotel's breakfast and what else went out with no price; "free" on an article is the cost of those */
+      ['bf', 'gift'].forEach((k) => {
+        const g = d.x[k], t = a[k];
+        if (!g) return;
+        t.days++; t.n += g.n; t.qty += g.qty; t.bills += g.bills;
+        if (g.cost != null) { t.cost += g.cost; t.hasCost = true; }
+        Object.keys(g.items).forEach((n) => {
+          const s = g.items[n], it = t.items[n] || (t.items[n] = { name: n, qty: 0, cost: 0 });
+          it.qty += s[0]; it.cost += s[1] || 0;
+          if (a.items[n]) a.items[n].free = (a.items[n].free || 0) + (s[1] || 0);
+        });
       });
       d.x.top.forEach((b) => a.top.push({ day: d.day, id: b[0], total: b[1], op: b[2], t: b[3], n: b[4], cust: b[5] || '', table: b[6] || '' }));
       d.x.dear.forEach((x) => { const e = a.dear[x[0]]; if (!e) a.dear[x[0]] = { name: x[0], unit: x[1], qty: x[2] }; else { e.unit = Math.max(e.unit, x[1]); e.qty += x[2]; } });
@@ -239,6 +283,19 @@
     }
     D.rows = {};
     return n;
+  };
+  /* Summaries made before the hotel's breakfast was counted are summed again from their lines: once, by the first
+     device of someone who may write that opens the office after the update. A device that has tried does not try
+     again, so a day whose lines are gone does not set this off every time. */
+  let upgraded = false;
+  K.upgradeDays = function () {
+    if (upgraded || K.demo || !D.daysLoaded || !D.officeLoaded || !K.canEdit()) return;
+    if (!Object.keys(D.days).some((k) => D.days[k].x.v < K.SUMV)) return;
+    upgraded = true;
+    let tried = 0;
+    try { tried = +localStorage.getItem('officeSumV') || 0; } catch (e) { /* no storage: once a visit then */ }
+    if (tried >= K.SUMV) return;
+    K.rebuildDays().then(() => { try { localStorage.setItem('officeSumV', String(K.SUMV)); } catch (e) { /* as above */ } K.refresh(true); }, () => { /* no connection: the next visit tries again */ });
   };
   K.deleteDay = async function (ds) {
     /* the business day's lines sit in two calendar days: each keeps what belongs to its other business day */
@@ -370,6 +427,7 @@
       const m = {};
       s.docs.forEach((x) => { const d = openDay(Object.assign({ id: x.id }, x.data() || {})); m[d.day] = d; });
       D.days = m; D.daysLoaded = true;
+      K.upgradeDays();
       K.refresh();
     }, (e) => { D.denied = D.denied || (e && e.code === 'invalid_argument'); D.daysLoaded = true; K.refresh(); });
   };
@@ -405,6 +463,7 @@
       delete D.office.id;
       D.kinds = json(m.articles, {}); D.costs = json(m.costs, {}); D.importMaps = json(m.import, {});
       D.officeLoaded = true;
+      K.upgradeDays();
       /* the Refresh request and the restaurant computer's answer (osync.js) */
       if (K.setHypeSync) K.setHypeSync(m.hypesync);
       if (K.demoStation) K.demoStation();

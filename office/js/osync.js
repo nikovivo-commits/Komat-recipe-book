@@ -18,7 +18,7 @@
   const stamp = (ms) => (K.ymd(new Date(ms)) === K.day(0) ? '' : K.prettyDate(K.ymd(new Date(ms)), { day: 'numeric', month: 'short' }) + ', ') + clock(ms);
   const shift = (ds, n) => K.ymd(K.addDays(K.parseYmd(ds), n));
   const cutHour = () => String(+D.office.dayStart || 0).padStart(2, '0') + ':00';
-  let working = 0, giveUp = null, beatT = null, extSeen = false, extHype = false, noteAt = 0;
+  let working = 0, giveUp = null, beatT = null, extSeen = false, extHype = false, extAt = 0, noteAt = 0, lone = 0;
   K.ICONS.monitor = '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>';
 
   /* odata.js hands the request over whenever it changes */
@@ -204,31 +204,67 @@
   /* ---------- the restaurant computer's side ---------- */
   function finish(id, res, err, diag) {
     clearTimeout(giveUp); working = 0;
-    /* Two browsers may be set up as the restaurant computer (the one in the restaurant, and one where the reading
-       of Hype is being tried out). Where the other has already answered this request with numbers, a failure
-       here says nothing new and must not stand over that answer. */
-    const g = D.hypeSync || {};
-    if (!(res.n || res.stockN) && g.for === id && (g.n || g.stockN)) return Promise.resolve();
+    /* The first answer to a request stands. More than one page may answer the same request: two browsers set up
+       as the restaurant computer (the one in the restaurant, and one where the reading of Hype is being tried
+       out), or a tab that cannot reach the extension. A later failure says nothing new and would wipe the first
+       answer's numbers or its account of what went wrong. Only numbers may take the place of a failure. */
+    const g = D.hypeSync || {}, good = !!(res.n || res.stockN);
+    if (g.for === id && (g.n || g.stockN || !good)) return Promise.resolve();
     return putSync({ done: Date.now(), for: id, n: res.n || 0, days: res.days || 0, stockN: res.stockN || 0, err: err || '', note: '',
       diag: (diag || []).slice(0, 24).map((x) => String(x).slice(0, 500)), station: Date.now() });
   }
+  /* The switch "this browser is the restaurant computer" is kept by the browser, so every back office tab in it
+     has it on. Only one of them may pass a request on to the extension: two would each load the Hype tab afresh
+     under the other's reading. The one that does holds a lock the browser keeps for it (`lead`); the others stand
+     in line and one of them takes over when that tab is closed. Only a tab that hears the extension lines up: a
+     tab opened before the extension was installed hears nothing until it is loaded again, and must not be the one. */
+  const LOCK = 'komat-hype-station', locks = navigator.locks;
+  let lead = !locks, inLine = false, drop = null;
+  const extOK = () => extSeen && extHype && Date.now() - extAt < 70000;
+  function lineUp() {
+    if (!locks || lead || inLine || !isStation() || !extOK()) return;
+    inLine = true;
+    locks.request(LOCK, () => new Promise((release) => { lead = true; drop = release; K.refresh(); station(); }))
+      .then(() => { inLine = false; }, () => { inLine = false; });
+  }
+  function stepDown() { if (drop) { const d = drop; drop = null; lead = false; d(); K.refresh(); } }
+  const led = () => (locks && locks.query ? locks.query().then((q) => (q.held || []).some((l) => l.name === LOCK), () => false) : Promise.resolve(false));
   function station() {
     if (!isStation() || K.mode !== 'firebase' || !K.canEdit() || !D.hypeSync) return;
-    const g = D.hypeSync;
     if (!beatT) beatT = setInterval(station, 60000);
+    /* the extension has gone quiet under this tab (it was updated): let a tab that still hears it take over */
+    if (locks && lead && !extOK()) stepDown();
+    lineUp();
+    if (lead) { serve(); return; }
+    if (extOK()) return;
+    led().then((yes) => { if (!yes && !lead && !extOK()) alone(); });
+  }
+  /* the tab that passes requests on */
+  function serve() {
+    const g = D.hypeSync;
     if (!g.station || Date.now() - g.station > 9 * 60000) putSync({ station: Date.now() }, true);
     /* a request left open long ago (the computer was off) is not answered hours later */
     if (waiting(g) && g.ask !== working && Math.abs(Date.now() - g.ask) < 15 * 60000) {
       working = g.ask;
       putSync({ seen: g.ask, station: Date.now(), note: '' }, true);
-      const ask = () => {
-        window.postMessage({ type: 'komat-hype-fetch', id: g.ask, want: { sales: g.want !== 'stock' ? { from: g.from, to: g.to } : null, stock: g.want !== 'sales' } }, location.origin);
-        giveUp = setTimeout(() => finish(g.ask, {}, 'The Hype tab did not answer in time.'), WAIT - 45000);
-      };
-      /* the extension says hello every 20 seconds: give it that long before deciding it is not there */
-      if (extSeen && extHype) ask();
-      else giveUp = setTimeout(() => { if (extSeen && extHype) ask(); else finish(g.ask, {}, extSeen ? 'The Komat station extension on the restaurant computer is an older one that cannot read Hype. Install the new one.' : 'The Komat station extension on the restaurant computer is not on, or is an older one that does not know the back office. Install the new one.'); }, 24000);
+      window.postMessage({ type: 'komat-hype-fetch', id: g.ask, want: { sales: g.want !== 'stock' ? { from: g.from, to: g.to } : null, stock: g.want !== 'sales' } }, location.origin);
+      giveUp = setTimeout(() => finish(g.ask, {}, 'The Hype tab did not answer in time.'), WAIT - 45000);
     }
+  }
+  /* No tab of this browser hears an extension that can read Hype. The phone that asked is told why, after the
+     time the extension would have needed to say hello, and only if nothing has turned up by then. */
+  function alone() {
+    const g = D.hypeSync;
+    if (!g.station || Date.now() - g.station > 9 * 60000) putSync({ station: Date.now() }, true);
+    if (!waiting(g) || g.ask === lone || Math.abs(Date.now() - g.ask) > 15 * 60000) return;
+    const id = lone = g.ask;
+    setTimeout(() => {
+      if (lead || extOK()) return;
+      led().then((yes) => {
+        if (yes || lead || extOK()) return;
+        finish(id, {}, extSeen ? 'The Komat station extension on the restaurant computer is an older one that cannot read Hype. Install the new one.' : 'The Komat station extension on the restaurant computer is not on, or is an older one that does not know the back office. Install the new one.');
+      });
+    }, 24000);
   }
   async function fromStation(d) {
     const id = d.id, g = D.hypeSync || {};
@@ -253,7 +289,7 @@
   window.addEventListener('message', (e) => {
     const d = e.data;
     if (e.source !== window || e.origin !== location.origin || !d) return;
-    if (d.type === 'komat-station-ext') { const hy = !!d.hype; if (!extSeen || hy !== extHype) { extSeen = true; extHype = hy; K.refresh(); } return; }
+    if (d.type === 'komat-station-ext') { const hy = !!d.hype, was = extOK(); extAt = Date.now(); if (!extSeen || hy !== extHype || !was) { extSeen = true; extHype = hy; K.refresh(); } station(); return; }
     /* how far the reading is, for the phone that asked: at most one note every eight seconds */
     if (d.type === 'komat-hype-progress' && isStation() && working && d.id === working) { if (Date.now() - noteAt > 8000 && d.text) { noteAt = Date.now(); putSync({ note: String(d.text).slice(0, 120) }, true); } return; }
     if (d.type !== 'komat-hype') return;
@@ -264,11 +300,13 @@
   /* ---------- the restaurant computer, in Settings ---------- */
   K.SHEETS.station = function () {
     const g = D.hypeSync || {}, on = isStation(), fire = K.mode === 'firebase';
-    const flip = () => { K.store.set('fohStation', !on); if (!on) station(); K.render(); };
+    const flip = () => { K.store.set('fohStation', !on); if (on) stepDown(); else station(); K.render(); };
+    const ext = extSeen && extHype;
     return K.sheet('The restaurant computer', h('div', { class: 'stack' },
       h('p', { class: 'muted' }, 'One computer that stays on in the restaurant answers Refresh. A manager presses Refresh on any phone, and that computer reads the sales or the stock off its open Hype page and saves them here. It reads only when asked, and never changes anything in Hype.'),
       h('p', null, on ? h('b', null, 'This browser is the restaurant computer. Keep this page open.') : g.station ? 'A restaurant computer last checked in at ' + stamp(g.station) + '.' : 'None is set up yet.'),
-      on && fire ? h('p', { class: extSeen && extHype ? 'muted' : 'banner bad', role: 'status' }, extSeen && extHype ? 'The station extension is on and can read Hype.' : extSeen ? 'The station extension in this browser is an older one that cannot read Hype. Install the new one from the set-up page.' : 'The station extension is not on in this browser yet.') : null,
+      on && fire ? h('p', { class: ext ? 'muted' : 'banner bad', role: 'status' }, ext ? 'The station extension is on and can read Hype.' : extSeen ? 'The station extension in this browser is an older one that cannot read Hype. Install the new one from the set-up page.' : 'The station extension is not on in this tab. If it was installed or updated after this page was opened, load this page again.') : null,
+      on && fire && ext && !lead ? h('p', { class: 'muted' }, 'Another tab of this browser is doing the restaurant computer’s work. This one takes over if that tab is closed.') : null,
       on && fire ? h('p', { class: 'hint' }, 'It needs Chrome with Hype’s back office open and signed in, this page open, and the Komat station extension. The same computer answers Refresh in the floor book.') : null,
       fire ? null : h('p', { class: 'hint' }, K.demo ? 'In the demo, Refresh only pretends: there is no restaurant computer behind it.' : 'This copy keeps everything on this device, so there is nothing for a restaurant computer to answer.'),
       g.done || g.err ? h('p', { class: 'muted', role: 'status' }, 'The last refresh: ' + (g.err ? g.err : 'done at ' + stamp(g.done) + '.') + (g.by ? ' Asked by ' + g.by + '.' : '')) : null,

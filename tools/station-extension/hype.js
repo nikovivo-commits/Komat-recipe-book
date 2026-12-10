@@ -231,8 +231,13 @@
     }
   }
   async function readList(say, what, check) {
-    const shown = await until(() => rowEls().length > 0 || totalOf(labelText()) === 0, 20000);
-    if (!shown) return { error: 'No list appeared on the Hype page.' };
+    /* Hype draws a list empty, with "0 от 0" under it, before its data arrives (seen on the Products page,
+       10 Dec 2026). So an empty list is only believed once the page's requests have come back, the rows have
+       stopped changing, and a little more time has brought nothing. */
+    await until(() => rowEls().length > 0 || totalOf(labelText()) === 0, 20000);
+    await rest(20000);
+    if (!rowEls().length) { await until(() => rowEls().length > 0, 6000); if (rowEls().length) await rest(20000); }
+    if (!rowEls().length && totalOf(labelText()) !== 0) return { error: 'No list appeared on the Hype page.' };
     await toFirst();
     const head = heads(), out = [], bad = check ? check(head) : null;
     let total = null, partial = '';
@@ -270,6 +275,8 @@
     if (!page || !page.hash) return { rows: [], error: 'The Komat station extension does not know yet which Hype page lists the ' + (kind === 'sales' ? 'sales lines' : 'products') + '.' };
     await open(page.hash);
     if (signedOut()) return { rows: [], error: 'Hype is asking to sign in on the restaurant computer.' };
+    /* the page is there; its data may still be on the way */
+    await rest(20000);
     let check = null;
     if (days) {
       say('Setting the days of the sales report');
@@ -280,7 +287,7 @@
     }
     const r = await readList(say, 'Reading the ' + name, check);
     if (r.error) return { rows: [], error: r.error };
-    diag.push('Hype ' + name + ' page ' + page.hash + ': ' + r.rows.length + ' rows' + (r.total != null ? ' of ' + r.total : '') + ', ' + r.head.filter(Boolean).length + ' headings');
+    diag.push('Hype ' + name + ' page ' + page.hash + ': ' + r.rows.length + ' rows' + (r.total != null ? ' of ' + r.total : '') + ', ' + r.head.filter(Boolean).length + ' headings, the page’s requests ' + (net.on ? 'watched' : 'not watched'));
     /* half a list is worse than none: it would pass for the whole */
     if (r.partial) return { rows: [], error: 'The ' + name + ' could not be read to the end. ' + r.partial };
     return { rows: [r.head].concat(r.rows) };
@@ -325,8 +332,30 @@
     if (back && location.hash !== back) location.hash = back;
     return out;
   }
+  /* ---------- which Hype tab ---------- */
+  /* Hype may be open in several tabs: one left for this job, others where somebody works. The go-between keeps to
+     one of them (background.js). That one says so in a corner, so that nobody is surprised when it loads again
+     under their hands, and anybody can send the station to another tab. */
+  function badge(on) {
+    const old = document.getElementById('komat-station-mark');
+    if (old) old.remove();
+    if (!on || !document.body) return;
+    const el = document.createElement('div'), b = document.createElement('button');
+    el.id = 'komat-station-mark';
+    el.setAttribute('style', 'position:fixed;left:8px;bottom:8px;z-index:2147483000;max-width:340px;padding:6px 10px;border-radius:8px;background:#221f3d;color:#fff;font:12px/1.35 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);opacity:.92');
+    el.appendChild(document.createTextNode('Komat station reads this tab when a manager presses Refresh. Work in Hype in another tab. '));
+    b.type = 'button'; b.textContent = 'Not this tab';
+    b.setAttribute('style', 'margin-left:4px;padding:1px 8px;border:1px solid #a99bff;border-radius:6px;background:transparent;color:#cfc8ff;font:inherit;cursor:pointer');
+    b.addEventListener('click', () => { try { chrome.runtime.sendMessage({ type: 'hype-not-this' }, () => { void chrome.runtime.lastError; badge(false); }); } catch (e) { badge(false); } });
+    el.appendChild(b);
+    document.body.appendChild(el);
+  }
+  const mine = () => { try { chrome.runtime.sendMessage({ type: 'hype-mine' }, (r) => { void chrome.runtime.lastError; badge(!!(r && r.mine)); }); } catch (e) { /* the extension was updated */ } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mine); else mine();
+
   let running = null;
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg && msg.type === 'hype-mark') { badge(!!msg.on); return; }
     if (!msg || msg.type !== 'hype-collect') return;
     if (running != null) { reply(running === msg.id ? { started: true } : { error: 'Hype is still being read for an earlier Refresh. Try again in a minute.' }); return; }
     running = msg.id;

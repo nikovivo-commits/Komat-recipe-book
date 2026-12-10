@@ -228,7 +228,7 @@
     K.demo = !!window.KOMAT_DEMO;
     /* the demo is built from the house drinks list that comes with the floor book, plus made-up sales. It is made
        fresh every day, so "today" in the demo is always today. */
-    const key = K.demo ? 'komat.office.demo.v1.' + K.day(0) : 'komat.office.db.v1';
+    const key = K.demo ? 'komat.office.demo.v2.' + K.day(0) : 'komat.office.db.v1';
     if (K.demo) { try { Object.keys(localStorage).forEach((k) => { if (k.indexOf('komat.office.demo.') === 0 && k !== key) localStorage.removeItem(k); }); } catch (e) { /* private mode */ } }
     const house = K.demo ? await fetch('floor/data/house.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
     K.db = new K.LocalDB(K.demo && K.demoSeed ? (docs) => K.demoSeed(docs, house || {}) : null, key);
