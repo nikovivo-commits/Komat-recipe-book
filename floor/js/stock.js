@@ -86,6 +86,7 @@
     const body = h('div', { class: 'wrap page op' }), list = K.openBottles().slice().sort((a, b) => (b.due ? 1 : 0) - (a.due ? 1 : 0) || a.at - b.at);
     body.append(h('h1', { class: 'ptitle' }, 'Open bottles'), h('p', { class: 'psub' }, 'A wine open for glasses is tasted again after ' + K.OPEN_DAYS + ' days. A glass is ' + K.GLASS_ML + ' ml: five to a bottle. A tasting-pairing pour is ' + K.PAIR_ML + ' ml: nine to a bottle.'));
     if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn primary wide op-add', onclick: () => { ui.sheet = { type: 'openadd' }; K.render(); } }, K.icon('plus'), 'I opened a bottle'));
+    if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn wide op-bad', onclick: () => { ui.sheet = { type: 'openadd', bad: true }; K.render(); } }, K.icon('trash'), 'I opened one and it was bad'));
     if (!list.length) body.append(h('div', { class: 'empty' }, h('strong', null, 'No bottle is open'), 'When you open a wine for glasses, add it here. After ' + K.OPEN_DAYS + ' days it asks to be tasted.'));
     body.append(h('div', { class: 'op-list' }, list.map((o) => {
       const dayNo = o.days + 1, past = o.days >= K.OPEN_DAYS;
@@ -109,8 +110,10 @@
   K.SHEETS.openadd = function (S) {
     const all = K.winesSorted().filter((w) => !w.off && !K.isDrink(w) && K.matches(K.wineTitle(w) + ' ' + w.grapes, S.q || ''));
     all.sort((a, b) => (b.byGlass ? 1 : 0) - (a.byGlass ? 1 : 0));
-    const pick = (w) => { K.openNote(w, 'open'); ui.sheet = null; K.render(); K.toast(w.name + ' opened. It asks to be tasted in ' + K.OPEN_DAYS + ' days.'); };
-    return K.sheet('Which bottle did you open?', h('div', { class: 'stack' },
+    /* corked or gone off the moment it was opened: the whole bottle comes off the stock, and nothing stays open */
+    const pick = (w) => { ui.sheet = null; if (S.bad) K.moveBottles(w, -1, 'broken'); else { K.openNote(w, 'open'); K.toast(w.name + ' opened. It asks to be tasted in ' + K.OPEN_DAYS + ' days.'); } K.render(); };
+    return K.sheet(S.bad ? 'Which bottle was bad?' : 'Which bottle did you open?', h('div', { class: 'stack' },
+      S.bad ? h('p', { class: 'hint' }, 'The whole bottle is thrown away and taken off the stock as broken or corked.') : null,
       K.searchBox('oq', S.q || '', 'Search a wine', (v) => { S.q = v; K.render(); }),
       h('div', { class: 'hy-list' }, all.slice(0, 40).map((w) => h('button', { type: 'button', class: 'hy-row', onclick: () => pick(w) },
         h('span', null, h('b', null, K.wineTitle(w)), h('span', { class: 'muted' }, K.COL[w.colour] + (w.byGlass ? ' · by the glass' : ''))), K.icon('next'))))), { wide: true });
@@ -149,6 +152,7 @@
       h('span', { class: 'to-txt' }, h('b', null, name), h('span', { class: 'muted' }, note)), K.icon('next'));
     const sheet = (type, extra) => () => { ui.sheet = Object.assign({ type: type }, extra || {}); K.render(); };
     body.append(h('div', { class: 'mg-list' },
+      item('print', 'Print the count sheet', 'Every drink on paper, with room for the open bottles', K.printCount),
       item('truck', 'To order', need.length ? need.length + (need.length === 1 ? ' drink is' : ' drinks are') + ' under the minimum' : 'Nothing is under its minimum', () => K.go('order')),
       item('scale', 'What the count found', 'Missing bottles and extra ones', sheet('diffs')),
       item('sliders', 'Minimums and suppliers', 'How many to keep, who delivers it', sheet('memo', { f: {} })),
@@ -165,6 +169,42 @@
     }
     return { top: sub('Stock', () => K.back('stock')), body: body, tabs: false };
   };
+
+  /* the count on paper: every drink with a box for the full bottles and one for the glasses left in an open one,
+     then the open bottles, to write down before typing the count in. The print window saves it as a PDF too. */
+  K.printCount = function () {
+    const old = document.getElementById('printsheet');
+    if (old) old.remove();
+    const groups = [], open = K.openBottles(), isOpen = {};
+    open.forEach((o) => { isOpen[o.w.id] = o; });
+    K.takeList().forEach((w) => {
+      const k = K.COL[w.colour] || 'Other';
+      let g = groups.find((x) => x.k === k);
+      if (!g) groups.push(g = { k: k, l: [] });
+      g.l.push(w);
+    });
+    const short = (t) => K.prettyDate(K.ymd(new Date(t)), { day: 'numeric', month: 'short' });
+    const line = (w) => h('tr', null,
+      h('td', { class: 'cs-name' }, h('b', null, title(w)), isOpen[w.id] ? h('i', null, 'open since ' + short(isOpen[w.id].at)) : null),
+      h('td', { class: 'cs-box' }), h('td', { class: 'cs-box' }));
+    const blank = (n) => Array.from({ length: n }, () => h('tr', null, h('td', { class: 'cs-name' }), h('td'), h('td', { class: 'cs-box' }), h('td', { class: 'cs-yn' }, h('span', null, 'good'), h('span', null, 'thrown away'))));
+    const sheet = h('div', { id: 'printsheet', 'aria-hidden': 'true' }, h('div', { class: 'pr-page cs' },
+      h('div', { class: 'cs-head' }, h('h1', null, 'Komat · Stock count'),
+        h('span', null, K.prettyDate(K.day(0), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })), h('span', { class: 'cs-by' }, 'Counted by')),
+      h('p', { class: 'cs-how' }, h('b', null, 'Full: '), 'whole, unopened bottles. ', h('b', null, 'Open: '), 'glasses left in the open bottle. A bottle is ' + K.poursIn({ colour: 'red' }) + ' glasses of ' + K.GLASS_ML + ' ml.'),
+      h('div', { class: 'cs-cols' }, groups.map((g) => h('table', { class: 'cs-t' },
+        h('thead', null, h('tr', null, h('th', { class: 'cs-name' }, g.k + ' (' + g.l.length + ')'), h('th', null, 'Full'), h('th', null, 'Open'))),
+        h('tbody', null, g.l.map(line))))),
+      h('div', { class: 'cs-open' }, h('h2', null, 'Open bottles'),
+        h('p', { class: 'cs-how' }, 'An open bottle is tasted again after ' + K.OPEN_DAYS + ' days. Circle what happened to it.'),
+        h('table', { class: 'cs-t cs-ot' },
+          h('thead', null, h('tr', null, h('th', { class: 'cs-name' }, 'Wine'), h('th', null, 'Opened on'), h('th', null, 'Glasses left'), h('th', null, 'Tasted'))),
+          h('tbody', null, open.map((o) => h('tr', null, h('td', { class: 'cs-name' }, h('b', null, title(o.w))), h('td', null, short(o.at) + (o.due ? ' !' : '')), h('td', { class: 'cs-box' }),
+            h('td', { class: 'cs-yn' }, h('span', null, 'good'), h('span', null, 'thrown away')))), blank(Math.max(6, 12 - open.length)))))));
+    document.body.append(sheet);
+    setTimeout(() => window.print(), 30);
+  };
+  window.addEventListener('afterprint', () => { const s = document.getElementById('printsheet'); if (s) s.remove(); });
 
   /* what to order: every drink at or under its minimum, one list per supplier, to bundle deliveries */
   K.V.order = function () {

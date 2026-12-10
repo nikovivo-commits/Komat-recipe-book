@@ -1140,3 +1140,28 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .gtag.mk { border-color: var(--line); color: var(--ink); }
 .gprof-crown.mk { color: var(--ink); font-weight: 600; }
 .guests > .block-title { margin-top: 14px; }
+
+/* ---------- the count on paper ---------- */
+.op-bad { min-height: 48px; margin-top: 8px; }
+.cs { font-size: 9pt; }
+.cs-head { display: flex; align-items: baseline; gap: 10pt; border-bottom: 1.5pt solid #000; padding-bottom: 4pt; }
+.cs-head h1 { font: 700 15pt/1.2 var(--sans); margin: 0; margin-right: auto; color: #000; }
+.cs-by::after { content: ''; display: inline-block; width: 42mm; border-bottom: .75pt solid #000; margin-left: 4pt; }
+.cs-how { margin: 5pt 0 7pt; font-size: 8.5pt; color: #000; }
+.cs-cols { columns: 2; column-gap: 8mm; }
+.cs-t { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
+.cs-t thead { break-after: avoid; }
+.cs-t tr { break-inside: avoid; }
+.cs-t th { text-align: center; font: 700 8pt/1.2 var(--sans); padding: 3pt 2pt; border-bottom: 1pt solid #000; white-space: nowrap; color: #000; }
+.cs-t th.cs-name { text-align: left; font-size: 10pt; text-transform: uppercase; letter-spacing: .04em; }
+.cs-t td { border: .5pt solid #888; height: 17pt; padding: 1pt 4pt; vertical-align: middle; color: #000; }
+.cs-t td.cs-name { border-left: 0; line-height: 1.15; }
+.cs-t td.cs-name b { font-weight: 600; }
+.cs-t td.cs-name i { display: block; font-size: 7pt; }
+.cs-t td.cs-box { width: 15mm; }
+.cs-open { break-inside: avoid; margin-top: 6pt; }
+.cs-open h2 { font: 700 12pt/1.2 var(--sans); margin: 0; padding-top: 5pt; border-top: 1.5pt solid #000; color: #000; }
+.cs-ot td { height: 20pt; }
+.cs-ot td.cs-box { width: 24mm; }
+.cs-yn { width: 46mm; white-space: nowrap; text-align: center; font-size: 8pt; }
+.cs-yn span + span { margin-left: 10pt; }
