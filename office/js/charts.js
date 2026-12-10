@@ -25,6 +25,8 @@
   }
   function hideTip(el) { if (tip && (!el || el === tipFor)) { tip.hidden = true; tipFor = null; } }
   K.chartTipOff = () => hideTip();
+  /* another page: whatever was pointed at is gone */
+  window.addEventListener('hashchange', () => hideTip());
   window.addEventListener('scroll', () => hideTip(), { passive: true, capture: true });
   /* a tap anywhere else puts it away */
   document.addEventListener('pointerdown', (e) => { if (tipFor && !tipFor.contains(e.target)) hideTip(); }, true);

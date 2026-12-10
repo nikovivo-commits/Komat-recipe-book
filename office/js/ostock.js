@@ -37,7 +37,9 @@
         h('span', null, take ? 'Running since ' + when(take.at) + ' · ' + done + ' of ' + all.length + ' counted' : last ? 'The last count ended ' + when(last.done) + (last.endName ? ' · ' + last.endName : '') : 'Nothing has been counted yet'))),
       take ? h('div', { class: 'mg-bar', role: 'img', 'aria-label': done + ' of ' + all.length + ' counted' }, h('span', { style: 'width:' + (all.length ? Math.round((done / all.length) * 100) : 0) + '%' })) : null,
       !take && !last ? h('p', { class: 'mg-why' }, 'The stock starts from your own count: walk the shelves, type what is there, and what nobody found goes to zero. From then on a delivery booked in adds to it, and every bottle, glass and measure sold is taken off by itself.') : null,
-      h('button', { type: 'button', class: 'btn light wide', onclick: () => K.go('count') }, take ? 'Keep counting' : last ? 'Start a new count' : 'Start the first count')));
+      h('button', { type: 'button', class: 'btn light wide', onclick: () => K.go('count') }, take ? 'Keep counting' : last ? 'Start a new count' : 'Start the first count'),
+      /* a count made on paper goes in as a file (opours.js) */
+      K.canEdit() ? h('button', { type: 'button', class: 'btn wide mg-file', onclick: open('countfile') }, 'Bring in a count made on paper') : null));
     const due = K.countDue();
     if (due && !due.never) body.append(h('p', { class: 'o-note' }, K.icon('clock'), h('span', null, 'The last count was ' + due.days + ' days ago. A count every week shows what went missing while it can still be explained.')));
 
