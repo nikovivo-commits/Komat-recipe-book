@@ -239,6 +239,7 @@
   const cut = () => String(+D.office.dayStart || 0).padStart(2, '0') + ':00';
   function parseRows(doc) { try { const l = JSON.parse((doc && doc.json) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   const calRows = (ds) => K.db.doc('hypesales/' + ds).get().then((s) => (s.exists ? parseRows(s.data()) : []));
+  K.calRows = calRows;
   /* a business day is the calendar day from the turn-over hour, plus the small hours of the next one */
   const bizRows = (own, next) => own.filter((r) => String(r[0]) >= cut()).concat(next.filter((r) => String(r[0]) < cut()));
   K.loadRows = function (ds) {
@@ -442,6 +443,8 @@
       const m = {};
       s.docs.forEach((x) => { const d = openDay(Object.assign({ id: x.id }, x.data() || {})); m[d.day] = d; });
       D.days = m; D.daysLoaded = true;
+      /* sales read on another device: the stock is summed again */
+      if (K.pourSoon) K.pourSoon(true);
       K.upgradeDays();
       K.refresh();
     }, (e) => { D.denied = D.denied || (e && e.code === 'invalid_argument'); D.daysLoaded = true; K.refresh(); });
@@ -457,16 +460,21 @@
     const json = (doc, d) => { try { return JSON.parse((doc && doc.json) || 'null') || d; } catch (e) { return d; } };
     D.loaded = true;
     /* the floor's drinks, bottle counts and the read of Hype's stock */
-    list('wines', (l) => { D.wines = l.map(K.normWine); D.winesLoaded = true; });
-    list('cellar', (l) => { D.cellar = byId(l); D.cellarLoaded = true; K.snapCount(); });
+    list('wines', (l) => { D.wines = l.map(K.normWine); D.winesLoaded = true; if (K.pourSoon) K.pourSoon(); });
+    list('cellar', (l) => { D.cellar = byId(l); D.cellarLoaded = true; K.snapCount(); if (K.pourSoon) K.pourSoon(); });
     list('cellarmoves', (l) => { D.moves = l; }, db.collection('cellarmoves').where('at', '>=', Date.now() - 92 * 86400000));
     list('fohsettings', (l) => {
       const m = byId(l);
       D.take = m.stocktake || null;
+      /* the tasting menu, for the wines its pairing pours (opours.js) */
+      D.tasting = m.tasting || null;
       D.hypeUrl = (m.hype && m.hype.url) || '';
       if (m.hypestock && (!D.hypeStock || (m.hypestock.at || 0) >= (D.hypeStock.at || 0))) K.setHypeStock(m.hypestock);
+      /* what the sales have taken off since each count: a fresher sum made in this tab is not replaced by an older saved one */
+      if (!D.sold || !m.sold || (+m.sold.at || 0) >= D.sold.at) K.setSold(m.sold || null);
       D.settingsLoaded = true;
       K.snapCount();
+      if (K.pourSoon) K.pourSoon();
     });
     /* the kitchen's events */
     list('events', (l) => { D.events = l; D.eventsLoaded = true; });
@@ -476,8 +484,9 @@
       const m = byId(l);
       D.office = Object.assign({}, DEF, m.main || {});
       delete D.office.id;
-      D.kinds = json(m.articles, {}); D.costs = json(m.costs, {}); D.importMaps = json(m.import, {});
+      D.kinds = json(m.articles, {}); D.costs = json(m.costs, {}); D.importMaps = json(m.import, {}); D.pours = json(m.pours, {});
       D.officeLoaded = true;
+      if (K.pourSoon) K.pourSoon();
       K.upgradeDays();
       /* the Refresh request and the restaurant computer's answer (osync.js) */
       if (K.setHypeSync) K.setHypeSync(m.hypesync);

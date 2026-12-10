@@ -153,6 +153,8 @@
     const snap = (at, ns, name) => { const rows = stockIds.map((id) => [id, byId[id].stockOnly ? byId[id].name : K.wineTitle(byId[id]), byId[id].colour, ns[id], costs[id] || 0, null, null]); return { at: at - 5400000, done: at, name: name, endName: name, n: rows.length, json: JSON.stringify(rows), saved: at }; };
     docs['bocounts/' + (t1 - 5400000)] = snap(t1, n1, 'Boris');
     docs['bocounts/' + (t2 - 5400000)] = snap(t2 + stockIds.length * 20000 + 60000, n2, 'Mila');
+    /* the tasting menu's pairing wines, so a pairing sold takes its pours off them */
+    if (house.tasting) { const tw = {}; (house.tasting.courses || []).forEach((c, i) => { if (c.wine) tw['c' + i] = c.wine; }); docs['fohsettings/tasting'] = { welcome: house.tasting.welcome || null, wines: tw }; }
     docs['fohsettings/stocktake'] = { at: t2 - 5400000, name: 'Mila', done: t2 + stockIds.length * 20000 + 60000, endName: 'Mila', zeroed: 0 };
 
     /* ---------- events ---------- */

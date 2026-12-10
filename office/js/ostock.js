@@ -1,5 +1,5 @@
-/* Stock: the wine, the spirits, the beer and the soft drinks, as the last count left them and as Hype has sold
-   them since. The numbers, the count and the order list are the floor book's own (the same drinks, the same
+/* Stock: the wine, the spirits, the beer and the soft drinks: the last count, plus what was booked in, minus
+   what was sold since (summed from the sales lines by opours.js, never Hype's own stock number). The numbers, the count and the order list are the floor book's own (the same drinks, the same
    bottles); the office adds what the shelf is worth and the file that puts Hype's own stock right after a count.
    Hype's stock numbers drift, so they are never the stock here: a count sets the number, Hype's sales move it. */
 (function () {
@@ -36,7 +36,7 @@
       h('div', { class: 'mg-count-h' }, K.icon('clipboard'), h('div', null, h('h2', null, 'Inventory'),
         h('span', null, take ? 'Running since ' + when(take.at) + ' · ' + done + ' of ' + all.length + ' counted' : last ? 'The last count ended ' + when(last.done) + (last.endName ? ' · ' + last.endName : '') : 'Nothing has been counted yet'))),
       take ? h('div', { class: 'mg-bar', role: 'img', 'aria-label': done + ' of ' + all.length + ' counted' }, h('span', { style: 'width:' + (all.length ? Math.round((done / all.length) * 100) : 0) + '%' })) : null,
-      !take && !last ? h('p', { class: 'mg-why' }, 'Hype’s own stock numbers have drifted, so the stock starts from a count: walk the shelves, type what is there, and what nobody found goes to zero. From then on every glass and bottle Hype rings up is taken off by itself.') : null,
+      !take && !last ? h('p', { class: 'mg-why' }, 'The stock starts from your own count: walk the shelves, type what is there, and what nobody found goes to zero. From then on a delivery booked in adds to it, and every bottle, glass and measure sold is taken off by itself.') : null,
       h('button', { type: 'button', class: 'btn light wide', onclick: () => K.go('count') }, take ? 'Keep counting' : last ? 'Start a new count' : 'Start the first count')));
     const due = K.countDue();
     if (due && !due.never) body.append(h('p', { class: 'o-note' }, K.icon('clock'), h('span', null, 'The last count was ' + due.days + ' days ago. A count every week shows what went missing while it can still be explained.')));
@@ -48,7 +48,10 @@
       C.tile('Worth at cost', val.priced ? K.eur(val.value) : '–', null, val.priced ? (val.priced < val.counted ? val.priced + ' of ' + val.counted + ' counted drinks have a cost price' : 'Without VAT') : 'Add the cost prices on the Costs page'),
       C.tile('Counted', counted + ' of ' + all.length, null, by.none.length ? by.none.length + ' still without a number' : 'Every drink has a number')));
     body.append(h('div', { class: 'st-tiles', role: 'group', 'aria-label': 'Show' }, tile('out', 'Out'), tile('low', 'Running low'), tile('ok', 'In stock')));
-    if (D.hypeStock) {
+    if (D.sold) {
+      body.append(h('div', { class: 'mg-hype' }, h('span', { class: 'st-dot', 'aria-hidden': 'true' }),
+        h('span', { class: 'to-txt' }, h('b', null, D.sold.upto ? 'Sales taken off up to ' + when(D.sold.upto) : 'No sales since the count yet'), h('span', { class: 'muted' }, 'Count, plus bottles booked in, minus what was sold. Refresh the sales to bring it up to now.'))));
+    } else if (D.hypeStock) {
       const hs = D.hypeStock, t = hs.exported || hs.modified || hs.at, old = K.hypeOld();
       body.append(h('div', { class: 'mg-hype' + (old ? ' old' : '') }, h('span', { class: 'st-dot', 'aria-hidden': 'true' }),
         h('span', { class: 'to-txt' }, h('b', null, 'Hype’s sales read ' + when(t)), h('span', { class: 'muted' }, old ? 'More than 12 hours ago: what sold since is not taken off yet' : age(t))),
@@ -84,7 +87,8 @@
       const item = (icon, name, note, onclick) => h('button', { type: 'button', class: 'mg-row', onclick: onclick }, K.icon(icon), h('span', { class: 'to-txt' }, h('b', null, name), h('span', { class: 'muted' }, note)), K.icon('next'));
       body.append(h('h2', { class: 'group-title o-tools-h' }, 'Tools'), h('div', { class: 'mg-list' },
         item('truck', 'To order', need ? need + (need === 1 ? ' drink is' : ' drinks are') + ' at or under the minimum' : 'Nothing is under its minimum', () => K.go('order')),
-        item('scale', 'What the count found', 'Missing bottles and extra ones, against what Hype rang up', open('diffs')),
+        item('glass', 'What a sale takes off', (() => { const a = K.pourArticles(), n = a.filter((x) => x.state === 'none').length, g = a.filter((x) => x.state === 'guess').length; return n || g ? [n ? n + ' not matched' : '', g ? g + ' guessed, to check' : ''].filter(Boolean).join(' · ') : 'Every drink article has its rule'; })(), open('pours')),
+        item('scale', 'What the count found', 'Missing bottles and extra ones, against what was sold', open('diffs')),
         item('download', 'The count as a file for Hype', 'To put Hype’s own stock right: every counted drink in Hype’s units', exportCount),
         item('sliders', 'Minimums and suppliers', 'How many to keep, who delivers it', open('memo', { f: {} })),
         item('coins', 'Cost prices', 'What a bottle costs to buy: the worth of the shelf and the beverage cost use it', () => { K.go('costs'); ui.sheet = { type: 'costedit', q: '' }; K.render(); }),
@@ -121,8 +125,8 @@
       h('div', { class: 'count-now' }, K.wineLabel(w), h('div', null, h('span', { class: 'label' }, 'On the shelf now'), K.stockBadge(w, true))),
       h('div', { class: 'o-facts' },
         fact('Last counted', c ? K.num(c.n) + ' · ' + when(c.at) + (c.name ? ' · ' + c.name : '') : 'Never'),
-        sold != null ? fact('Hype sold since', K.qtyText(sold) + ' bottles') : null,
-        says != null ? fact('Hype’s own number', K.qtyText(says) + (hr && hr.unit === 'L' ? ' bottles (' + K.qtyText(hr.qty, 'L') + ')' : '')) : fact('Hype product', w.hype ? 'Not in the last read' : 'Not matched yet'),
+        sold != null ? fact('Sold since the count', K.qtyText(sold) + ' bottles') : null,
+        says != null ? fact('Hype’s own number (not used)', K.qtyText(says) + (hr && hr.unit === 'L' ? ' bottles (' + K.qtyText(hr.qty, 'L') + ')' : '')) : null,
         fact('Keep at least', String(w.par || 0)),
         w.supplier ? fact('Supplier', w.supplier) : null,
         n != null && K.costOf(w) ? fact('Worth at cost', K.eur(Math.max(0, n) * K.costOf(w))) : null),
