@@ -11,8 +11,10 @@ async function run() {
   await chrome.tabs.reload(tab.id);
   for (let i = 0; i < 60; i++) { await wait(500); const t = await chrome.tabs.get(tab.id); if (t.status === 'complete' && i > 2) break; }
   await wait(7000);
-  try { return await chrome.tabs.sendMessage(tab.id, { type: 'collect' }); }
-  catch (e) { return { rows: [], error: 'The reservation tool tab could not be read. Reload it once by hand.' }; }
+  /* an answer that never comes must not leave the book waiting in silence */
+  const late = new Promise((ok) => setTimeout(() => ok({ rows: [], error: 'The reservation tool tab was reloaded but did not hand over its data within 25 seconds (station ' + chrome.runtime.getManifest().version + ').' }), 25000));
+  try { return await Promise.race([chrome.tabs.sendMessage(tab.id, { type: 'collect' }), late]); }
+  catch (e) { return { rows: [], error: 'The reservation tool tab could not be read (' + (e && e.message) + '). Reload it once by hand.' }; }
 }
 
 /* ---------- Hype ---------- */
