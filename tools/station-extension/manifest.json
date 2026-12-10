@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Komat station",
-  "version": "1.3",
+  "version": "1.4",
   "description": "On the restaurant's computer: when a manager presses Refresh in a Komat book, reads the reservations off the open Reservation.Tools page, or the sales and the stock off the open Hype back office page, and hands them to the book. It does nothing unless asked.",
   "permissions": ["tabs", "storage"],
   "host_permissions": ["https://*.reservation.tools/*", "https://nikovivo-commits.github.io/*", "http://*.athype.net/*"],

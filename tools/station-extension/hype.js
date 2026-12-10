@@ -212,9 +212,14 @@
   }
   /* a check on every row as it is read: its day is one of the days asked for */
   const dayOf = (s) => { let m = String(s || '').match(/(\d{2})\.(\d{2})\.(\d{4})/); if (m) return m[3] + '-' + m[2] + '-' + m[1]; m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ''; };
+  /* Hype chooses the bills by when they were closed and shows each line by when it was rung up. So a bill opened
+     the evening before the first day asked for, and closed inside the days, brings lines of an earlier day with
+     it (seen 10 Dec 2026: mostly the evening before, the longest bill ran 14 days). Those lines belong to the
+     list. A day after the last one asked for, or more than a month before the first, does not. */
+  const monthBefore = (day) => { const d = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) - 31), two = (n) => ('0' + n).slice(-2); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
   const within = (from, to) => (head) => {
-    const i = head.findIndex((h) => /дата|date/i.test(h));
-    return i < 0 ? null : (c) => { const d = dayOf(c[i]); return d && (d < from || d > to) ? 'Hype’s list shows a day that was not asked for (' + d + '), so its days were not set as typed.' : ''; };
+    const i = head.findIndex((h) => /дата|date/i.test(h)), low = monthBefore(from);
+    return i < 0 ? null : (c) => { const d = dayOf(c[i]); return d && (d < low || d > to) ? 'Hype’s list shows a day that was not asked for (' + d + '), so its days were not set as typed.' : ''; };
   };
 
   /* ---------- reading a list, screen after screen ---------- */
