@@ -85,8 +85,8 @@
   const statusOf = (s, unknown) => { s = String(s || '').trim(); if (!s) return 'ok';
     if (/no.?show|не се яви|не е дош|неявя/i.test(s)) return 'ns';
     if (/cancel|отказ|анулир|отмен|declin|reject/i.test(s)) return 'cx';
-    if (/seat|finish|complet|arriv|visited|done|настан|приключ/i.test(s)) return 'ok';
-    if (!/одобр|потвърд|confirm|new|pending|wait|чака|списък|book|request/i.test(s) && unknown && !unknown.includes(s)) unknown.push(s);
+    if (/seat|finish|complet|arriv|visited|done|closed|ended|depart|paid|checked|настан|приключ|завърш/i.test(s)) return 'ok';
+    if (!/одобр|потвърд|confirm|approv|accept|new|нов|pending|wait|чака|списък|book|request/i.test(s) && unknown && !unknown.includes(s)) unknown.push(s);
     return 'bk'; };
   const short = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, KEEP_NOTE);
   /* the file as reservations: { rid, key, name, email, phone, d, t, p, tb, a, s, nt, in, o, tg } */
@@ -326,7 +326,12 @@
     const d = K.day(0); if (watching === d || !K.db) return; watching = d;
     try { if (stop) stop(); stop = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.guestDay = (s.exists !== false && s.data && s.data()) || null; D.guestDenied = false; K.refresh(); }, () => { D.guestDenied = true; K.refresh(); }); } catch (e) { /* no database yet */ }
   }
-  const tonight = () => { watch(); watchSync(); const doc = D.guestDay && D.guestDay.date === K.day(0) ? D.guestDay : null; return doc || (K.demo ? demoDay() : null); };
+  /* the briefing is for who is still to come: a table booked more than three hours ago has come and gone, or never came */
+  const LATE = 180;
+  const tonight = () => { watch(); watchSync(); const doc = D.guestDay && D.guestDay.date === K.day(0) ? D.guestDay : null;
+    if (!doc) return K.demo ? demoDay() : null;
+    const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
+    return Object.assign({}, doc, { list: (doc.list || []).filter((r) => { const m = mins(r.t); return m == null || m > at - LATE; }) }); };
   K.guestsTonight = tonight;
   const nice = (ds) => K.prettyDate(ds, { day: 'numeric', month: 'short', year: ds.slice(0, 4) === K.day(0).slice(0, 4) ? undefined : 'numeric' });
   const visitLine = (r) => (r.n ? 'Visit no. ' + (r.n + 1) + ' · last here ' + nice(r.last) : 'First visit');
