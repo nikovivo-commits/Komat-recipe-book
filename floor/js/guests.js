@@ -173,7 +173,7 @@
     return { date: date, list: list, updated: Date.now() };
   }
   /* bring a file in: merge by reservation, rewrite the packs that changed and the briefings from yesterday on */
-  K.importReservations = function (list, say) {
+  K.importReservations = function (list, say, whole) {
     say = say || (() => {});
     return K.loadGuests(true).then((pack) => {
       crownMemo.delete(pack);
@@ -199,6 +199,15 @@
         if (i >= 0) g.v[i] = v; else g.v.push(v);
         dirty[pid] = true;
       });
+      /* a Refresh reads the reservation tool's page as it stands, and the tool drops a cancelled booking from
+         it. So for today and the coming days the page shows, a booking the book still waits for that the page
+         no longer has is cancelled. If it turns up on the page again, the next Refresh brings it back. */
+      if (whole) {
+        const seen = {}, days = {}, today = K.day(0);
+        list.forEach((r) => { seen[r.rid] = true; if (r.d >= today) days[r.d] = true; });
+        Object.keys(pack).forEach((p) => Object.keys(pack[p]).forEach((id) => (pack[p][id].v || []).forEach((v) => {
+          if (days[v.d] && v.s === 'bk' && !seen[v.r]) { v.s = 'cx'; v.gone = 1; dirty[p] = true; } })));
+      }
       crownMemo.delete(pack);
       const big = Object.keys(dirty).find((pid) => JSON.stringify(pack[pid]).length > 900000);
       if (big) return Promise.reject(new Error('too-big'));
@@ -507,7 +516,7 @@
     if (P.missing.length) { finish(id, 0, 'The page was read, but no ' + P.missing.join(' or ') + ' was found in it.', diag); return; }
     if (!P.list.length) { finish(id, 0, 'The page was read, but it holds no reservations with a date and a guest.', diag); return; }
     clearTimeout(giveUp);
-    K.importReservations(P.list).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
+    K.importReservations(P.list, null, true).then(() => finish(id, P.list.length, '', diag), (e) => finish(id, 0, 'Saving failed: ' + ((e && e.message) || 'unknown'), diag));
   }
   function stationBox() {
     const g = D.guestSync || {}, on = isStation();
