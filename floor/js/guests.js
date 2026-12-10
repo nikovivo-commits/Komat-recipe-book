@@ -111,7 +111,7 @@
       const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
       const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 200);
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
-        s: statusOf(g(r, 'status'), unknown), sd: g(r, 'status') && statusOf(g(r, 'status'), {}) === 'ok' ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
+        s: statusOf(g(r, 'status'), unknown), sd: g(r, 'status') && statusOf(g(r, 'status'), []) === 'ok' ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
     return { list: list, missing: [], unknown: unknown.slice(0, 8) };
   };
