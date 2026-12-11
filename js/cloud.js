@@ -412,5 +412,7 @@
     if (/operation-not-allowed|admin-restricted/.test(c)) return 'This sign-in is switched off in the Firebase project. See the setup steps.';
     return 'That did not work. Try again.';
   };
+  /* a write nobody waits for and nobody is told about when it fails: the usage numbers (usage.js) */
+  S.quiet = (path, d) => F.setDoc(F.doc(fs, path), d);
   K.Fire = S;
 })();

@@ -206,6 +206,18 @@ office/sw.js           offline cache for the back office
 
 Its collections are `hypesales/<calendar day>` (the lines of a day as they came from Hype), `hypedays/<business day>` (the summary the pages read), `bosettings/{main,articles,costs,import}`, `purchases`, `bocounts` (a finished count with its worth) and `evmoney/<event id>`. None of it is in the repo: the repo is public, so real sales, names and prices only ever live in the database.
 
+## How the apps are used (usage numbers)
+
+The three books keep usage numbers, to see what is used and what is not ([`js/usage.js`](js/usage.js)), and the page [`usage/`](usage/) reads them: people, time on screen, the most and least used pages, the tools opened, the hours and days, the roles and the kinds of device, with a file to download. `usage/?demo` shows it with made-up numbers.
+
+- **What is kept:** one record a day for each device and app (`usage/{day}_{app}_{device}`): seconds on each page, how often it was opened, the sheets opened by their code names, the hours, the role, the kind of device and whether the app is on the home screen. No name, no account, nothing typed and nothing looked at. The device is a random word kept on the device, the same for the three books.
+- **What counts as time:** the app is on screen and was touched in the last five minutes. Back after half an hour away is a new visit.
+- **Who reads it:** the head chef, the sous chefs and devs, signed in to one of the books in the same browser. Cooks, waiters, floor managers and viewers cannot.
+- **Tell the team.** These are numbers about how staff use a work tool; say that they are kept and why.
+- Only the stand-alone site with the shared database keeps them. The demos and a device-only copy keep none.
+
+**To switch it on:** publish the updated [`firebase/firestore.rules`](firebase/firestore.rules) in the Firebase console (Firestore → Rules). Until then the books try once on each visit, are refused, and keep nothing.
+
 ## Copyright
 
 © 2026 the author of Project Kitchen Flow. All rights reserved. The code is public only so the app can be hosted on GitHub Pages; it is not open source and may not be copied, sold or reused without written permission. See [LICENSE](LICENSE). The recipes in `data/` are a demo set; each kitchen's own recipes live in its database.

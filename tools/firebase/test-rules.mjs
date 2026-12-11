@@ -242,5 +242,19 @@ await expect('cook cannot write sales', false, () => setDoc(cook3.d('hypedays/20
 await expect('a viewer cannot read the sales', false, () => getDoc(watcher.d('hypedays/2026-10-26')));
 await expect('signed-out phone cannot read the sales', false, () => getDoc(nobody.d('hypedays/2026-10-26')));
 
+// usage numbers: any phone on the team writes its own day; the chefs read them; nobody outside does
+const use = (over) => Object.assign({ v: 1, day: '2026-12-11', app: 'kitchen', dev: 'abc12345', role: 'cook', kind: 'phone', home: true, secs: 120, opens: 1, views: { recipes: 120 }, hits: { recipes: 2 }, sheets: {}, hours: { 10: 120 }, at: 1 }, over || {});
+await expect('a cook writes the day\'s usage of their phone', true, () => setDoc(cook3.d('usage/2026-12-11_kitchen_abc12345'), use()));
+await expect('...and adds to it later', true, () => setDoc(cook3.d('usage/2026-12-11_kitchen_abc12345'), use({ secs: 300 })));
+await expect('a waiter writes theirs', true, () => setDoc(waiter2.d('usage/2026-12-11_floor_wxy98765'), use({ app: 'floor', dev: 'wxy98765', role: 'waiter' })));
+await expect('usage under another name than its own is refused', false, () => setDoc(cook3.d('usage/2026-12-11_floor_abc12345'), use()));
+await expect('usage with a name in it is refused', false, () => setDoc(cook3.d('usage/2026-12-11_kitchen_abc12345'), use({ name: 'Mila' })));
+await expect('usage of an app that does not exist is refused', false, () => setDoc(cook3.d('usage/2026-12-11_shop_abc12345'), use({ app: 'shop' })));
+await expect('more seconds than a day holds are refused', false, () => setDoc(cook3.d('usage/2026-12-11_kitchen_abc12345'), use({ secs: 999999 })));
+await expect('a cook cannot read the usage numbers', false, () => getDoc(cook3.d('usage/2026-12-11_kitchen_abc12345')));
+await expect('a chef reads the usage numbers', true, () => getDocs(collection(chef.db, 'usage')));
+await expect('signed-out phone cannot write usage', false, () => setDoc(nobody.d('usage/2026-12-11_kitchen_zzz12345'), use({ dev: 'zzz12345' })));
+await expect('signed-out phone cannot read usage', false, () => getDocs(collection(nobody.db, 'usage')));
+
 console.log(fails ? `\n${fails} FAILED` : '\nall rules checks passed');
 process.exit(fails ? 1 : 0);
