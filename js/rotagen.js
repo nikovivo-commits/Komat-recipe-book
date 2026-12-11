@@ -20,6 +20,9 @@
      keep      { id: [7 codes] } the rows of people filled in by hand (the week as it stands)
      events    [{ date, cooks, when, before, title }] an event that needs at least that many cooks working that day
                (when: 'day' counts lunch, 'night' counts the night, otherwise the whole day), and before: cooks the day before
+     plan.closed ['YYYY-MM-DD'] days the restaurant is shut (Christmas, New Year): nobody works, nothing is needed;
+               in a week with a closed day everyone works one day fewer than the open days allow (plan.closedLess, 1),
+               and more only where a station would otherwise be empty
      pins      [{ person, date, st, extra, br }] the head chef's word: this person works that day at that station
                (even on a day they are usually off); extra: true adds it on top of their days instead of swapping one; br: true has them do that day's breakfast;
                shift: 'late' | 'full' fixes a second shift (from 15:00) or a full day;
@@ -62,6 +65,10 @@
     const order = (input.people || []).map((p) => p.id).filter((id) => setup[id] && setup[id].mode && setup[id].mode !== 'off');
     const auto = order.filter((id) => setup[id].mode === 'auto');
     const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(week, d));
+    /* closed days: the restaurant is shut, nobody works and nothing is needed */
+    const shut = dates.map((x) => (plan.closed || []).includes(x)), openN = shut.filter((x) => !x).length;
+    const holiLess = shut.some(Boolean) ? (plan.closedLess == null ? 1 : +plan.closedLess || 0) : 0;
+    const brOpen = (d) => brDays.includes(d) && !shut[d];
 
     /* days off: fixed ones and granted requests are a must; a request still waiting is a strong wish */
     const hardOff = {}, wish = {}, leave = {};
@@ -74,10 +81,12 @@
       else if (!isLeave && (r.kind === 'urgent' || r.status === 'ok' || r.status === 'approved')) hardOff[r.person][d] = 1; else wish[r.person][d] = 1;
     });
 
+    order.forEach((id) => { shut.forEach((x, d) => { if (x) hardOff[id][d] = 1; }); });
     /* pins: the head chef says who works where on a day; it beats a day off */
     const pin = {}, extraDays = {}, brPin = {}, shiftPin = {}, fixPin = {}, codePin = {};
     (input.pins || []).forEach((p) => {
       const d = dates.indexOf(p.date), s = setup[p.person];
+      if (d >= 0 && shut[d]) return; /* nobody works a closed day */
       /* someone on a fixed week: that one day's shift written in instead of their usual one (float = the night's filler) */
       if (d >= 0 && s && s.mode === 'fixed' && p.code) { (fixPin[p.person] = fixPin[p.person] || [])[d] = { code: String(p.code), st: p.st || '' }; return; }
       if (d < 0 || !s || s.mode !== 'auto') return;
@@ -110,6 +119,7 @@
     const forceLate = (id, d) => lessonDay(id, d) || shiftOf(id, d) === 'late';
     /* lunch: which stations nobody covers, given who is where at night */
     function lunchMiss(d, on, extras, work, special) {
+      if (shut[d]) return [];
       const need = {};
       STS.forEach((x) => { need[x] = (lunch[x] || [])[d] || 0; });
       order.forEach((id) => {
@@ -134,18 +144,18 @@
     }
     const S = (id) => setup[id];
     /* leave does not shorten the week: whoever is on leave Thu-Sun still works Mon-Wed (at most the days they have left) */
-    const target = (id) => Math.max(0, (S(id).days || 0) + (extraDays[id] || 0));
+    const target = (id) => Math.max(0, Math.min((S(id).days || 0) + (extraDays[id] || 0), openN) - holiLess);
     const rank = (id, st) => (S(id).stations || []).indexOf(st);
     /* who goes on a station first, across people (plan.order.hot = ['a', 'b']): listed people in that order, then the rest by their own station order */
     const ORDER = plan.order || {};
     const stRank = (id, st) => { const r = rank(id, st), o = ORDER[st]; if (r < 0 || !o || !o.length) return r; const j = o.indexOf(id); return j >= 0 ? j : o.length + r; };
     const places = (d) => { const out = []; STS.forEach((s) => { for (let k = 0; k < ((needs[s] || [])[d] || 0); k++) out.push(s); }); return out; };
-    const placeList = [0, 1, 2, 3, 4, 5, 6].map(places);
+    const placeList = [0, 1, 2, 3, 4, 5, 6].map((d) => (shut[d] ? [] : places(d)));
     /* events: the most cooks any event that day needs */
     const minCooks = [0, 0, 0, 0, 0, 0, 0], evName = ['', '', '', '', '', '', ''], minLunch = [0, 0, 0, 0, 0, 0, 0], minNight = [0, 0, 0, 0, 0, 0, 0], evAt = ['', '', '', '', '', '', ''];
     (input.events || []).forEach((e) => {
       const d = dates.indexOf(e.date), n = +e.cooks || 0, b = +e.before || 0, t = e.title || 'the event';
-      if (d >= 0 && n) {
+      if (d >= 0 && n && !shut[d]) {
         if (PER && e.when === 'day') { if (n > minLunch[d]) { minLunch[d] = n; evAt[d] = t; } }
         else if (PER && e.when === 'night') { if (n > minNight[d]) { minNight[d] = n; evAt[d] = t; } }
         else if (n > minCooks[d]) { minCooks[d] = n; evName[d] = t; }
@@ -181,7 +191,7 @@
             else { extras[id] = 'float'; c += W.extra; }
           });
           auto.forEach((id) => { if (work[id][d] && lrnOf(id, d)) { const x = S(id).learn[0]; extras[id] = 'learn-' + x; if (!teach(x)) c += W.noTeacher; } });
-          if (PER) c += lunchMiss(d, on, extras, work, special).length * W.lunchHole + (Object.keys(extras).length ? 0 : W.noFiller * (busy.includes(d) ? 6 : 1)) /* a filler matters most on the busy nights */;
+          if (PER) c += lunchMiss(d, on, extras, work, special).length * W.lunchHole + (Object.keys(extras).length || shut[d] ? 0 : W.noFiller * (busy.includes(d) ? 6 : 1)) /* a filler matters most on the busy nights */;
           /* lead: someone who always takes their own station when they work (the sous chef on Pass) */
           here.forEach((id) => { const s0 = S(id); if (s0.lead && (s0.stations || [])[0] && on[id] !== s0.stations[0]) c += W.lead; });
           if (PER || PREV) { if (PREV) Object.keys(on).concat(Object.keys(extras)).forEach((id) => { const ps = ((PREV.st || {})[id] || [])[d]; if (ps && ps !== (on[id] || extras[id])) c += W.moveSt; }); }
@@ -216,7 +226,7 @@
       });
       /* weekend breakfast: whoever works that day and covers it, in your order; people set by hand last */
       let br = null, brCost = 0;
-      if (brDays.includes(d)) {
+      if (brOpen(d)) {
         let bestR = Infinity;
         /* brOn: the weekend days someone would rather do the breakfast; on the other day they come after the rest */
         auto.forEach((id) => { const on0 = S(id).brOn, r = (S(id).br || 0) && (S(id).br + (Array.isArray(on0) && on0.length && !on0.includes(d) ? 1.5 : 0)); if (r && work[id][d] && !special[id][d] && !lateOf(id, d) && r < bestR) { bestR = r; br = id; } });
@@ -236,7 +246,7 @@
       const heads = auto.filter((id) => work[id][d]).length;
       const nightHeads = auto.filter((id) => work[id][d] && !special[id][d]).length;
       /* a quiet day with more cooks than its stations and one filler: someone could be off instead */
-      const crowd = !busy.includes(d) && !minCooks[d] && !minNight[d] ? Math.max(0, heads - placeList[d].length - 1) * W.crowd : 0;
+      const crowd = shut[d] ? 0 : !busy.includes(d) && !minCooks[d] && !minNight[d] ? Math.max(0, heads - placeList[d].length - 1) * W.crowd : 0;
       const evCost = crowd + (minCooks[d] > heads ? (minCooks[d] - heads) * W.unfilled : 0) + (minNight[d] > nightHeads ? (minNight[d] - nightHeads) * W.unfilled : 0);
       return { cost: best.cost + handCost + brCost + evCost, on: best.on, extras: best.extras, br: br, heads: heads, handOn: handOn };
     }
@@ -282,7 +292,9 @@
     /* the seed must not depend on the order the database hands fields back in (it differs between phones and
        reads), or two phones show two different drafts of the same week: keys sorted, requests sorted */
     const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v));
-    const R = rng(week + '|' + canon(plan) + '|' + (input.requests || []).map(canon).sort().join(',') + '|' + order.join(','));
+    /* closed days of other weeks must not change this week's draft */
+    const inWeekShut = (plan.closed || []).filter((x) => dates.includes(x));
+    const R = rng(week + '|' + canon(Object.assign({}, plan, { closed: inWeekShut.length ? inWeekShut : undefined })) + '|' + (input.requests || []).map(canon).sort().join(',') + '|' + order.join(','));
     const free = (id) => [0, 1, 2, 3, 4, 5, 6].filter((d) => !hardOff[id][d]);
 
     function start() {
@@ -436,7 +448,7 @@
       const s = S(id);
       rows[id] = ['', '', '', '', '', '', '']; stOf[id] = ['', '', '', '', '', '', ''];
       if (s.mode === 'fixed') for (let d = 0; d < 7; d++) { const f = (fixPin[id] || [])[d]; const c = hardOff[id][d] ? '0' : f ? f.code : String((s.pattern || [])[d] || ''); rows[id][d] = c; stOf[id][d] = c && !OFF.test(c) ? (f ? f.st : s.patternSt || '') : ''; }
-      if (s.mode === 'hand') for (let d = 0; d < 7; d++) rows[id][d] = String((keep[id] || [])[d] || '');
+      if (s.mode === 'hand') for (let d = 0; d < 7; d++) rows[id][d] = shut[d] ? '0' : String((keep[id] || [])[d] || '');
     });
     for (let d = 0; d < 7; d++) {
       const day = best.ev.days[d];
@@ -452,7 +464,7 @@
         const lm = lunchMiss(d, day.on, day.extras, best.st.work, best.st.special), short = lm.filter((x) => x === 'cook').length;
         lm.filter((x) => x !== 'cook').forEach((x) => issues.push({ sev: 'red', day: d, lunch: true, st: x, text: DAY[d] + ' lunch: nobody on ' + x }));
         if (short) issues.push({ sev: 'red', day: d, lunch: true, text: DAY[d] + ' lunch: ' + short + (short === 1 ? ' cook' : ' cooks') + ' short (needs ' + Math.max((plan.lunchMin || [])[d] || 0, minLunch[d]) + (minLunch[d] > ((plan.lunchMin || [])[d] || 0) ? ' for ' + evAt[d] : '') + ')' });
-        if (!Object.keys(day.extras).length) issues.push({ sev: 'amber', day: d, text: DAY[d] + ' night: no filler, just one cook per station' });
+        if (!Object.keys(day.extras).length && !shut[d]) issues.push({ sev: 'amber', day: d, text: DAY[d] + ' night: no filler, just one cook per station' });
       }
       Object.keys(day.handOn || {}).forEach((id) => {
         rows[id][d] = S(id).coverCode || 'P'; stOf[id][d] = day.handOn[id];
@@ -464,7 +476,7 @@
       });
       Object.keys(day.on).forEach((id) => { if ((S(id).emergency || []).includes(day.on[id])) issues.push({ sev: 'amber', day: d, person: id, text: name(id) + ' covers ' + day.on[id] + ' on ' + DAY[d] + ' (emergency only)' }); });
       Object.keys(day.on).forEach((id) => { if (day.on[id] === 'hot' && S(id).learner && busy.includes(d)) issues.push({ sev: 'amber', day: d, person: id, text: name(id) + ' is alone on Hot on ' + DAY[d] + ' (a busy day)' }); });
-      if (brDays.includes(d)) {
+      if (brOpen(d)) {
         if (!day.br) issues.push({ sev: 'red', day: d, text: DAY[d] + ': nobody for breakfast' });
         else {
           const id = day.br;

@@ -2121,6 +2121,7 @@ body.fab-away .fab { transform: translateY(calc(100% + 32px)) scale(.6); opacity
 .sv-dh span { font-size: .66rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .sv-dh b { font: 700 .86rem/1.1 var(--mono); color: var(--ink); }
 .sv-dh .sv-ev { font-style: normal; font-size: .62rem; line-height: 1; color: var(--apron); }
+.sv-dh .sv-shut { font-style: normal; font-size: .56rem; line-height: 1; text-transform: uppercase; letter-spacing: .04em; color: var(--steel-muted, currentColor); opacity: .8; }
 .sv-week th.now .sv-dh { background: var(--steel); color: var(--steel-muted); }
 .sv-week th.now .sv-dh b { color: var(--on-steel); }
 .sv-week td.now .svc:not(.svc-off):not(.svc-empty) { outline: 2px solid var(--ink); outline-offset: -1px; }

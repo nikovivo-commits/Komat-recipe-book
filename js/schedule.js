@@ -187,7 +187,7 @@
       const dd = K.addDays(mon, i), ev = K.dayEvents ? K.dayEvents(K.ymd(dd)) : [];
       return h('th', { scope: 'col', class: isNow && i === ti ? 'now' : null },
         h('button', { type: 'button', class: 'sv-dh', 'aria-label': 'Who is on ' + d + ' ' + dd.getDate(), onclick: () => { ui.week = wk; setView('day', i); } },
-          h('span', null, d), h('b', null, String(dd.getDate())), ev.length ? h('i', { class: 'sv-ev', title: ev.map((e) => e.title).join(', ') }, '★') : null));
+          h('span', null, d), h('b', null, String(dd.getDate())), ((D.rotaplan || {}).closed || []).includes(K.ymd(dd)) ? h('i', { class: 'sv-shut', title: 'The restaurant is closed' }, 'closed') : null, ev.length ? h('i', { class: 'sv-ev', title: ev.map((e) => e.title).join(', ') }, '★') : null));
     }));
     const rows = src.order.map((id) => {
       /* the name, with the stations they can work under it: H red, C blue, P grey (outlined = emergency only) */
