@@ -40,10 +40,16 @@ async function hypeTab() {
   const same = tabs.find((t) => t.id === st.tab);
   if (same) return { tab: same };
   const free = tabs.filter((t) => !not.includes(t.id)).sort((a, b) => a.id - b.id);
-  if (!free.length) return { error: 'Every Hype tab on the restaurant computer was told not to be read. Open one more Hype tab and leave it for the station.' };
+  /* Every open Hype tab was refused. With nothing else to read, a refusal would only block Refresh for good (and
+     somebody who pressed "Not this tab" on the only tab has no way to take it back), so the refusals are
+     forgotten and the oldest tab is read again. */
+  if (!free.length) { const first = tabs.slice().sort((x, y) => x.id - y.id)[0]; await keep({ tab: first.id, not: [] }); return { tab: first }; }
   await keep({ tab: free[0].id, not: not });
   return { tab: free[0] };
 }
+/* Chrome numbers its tabs anew each time it starts, so a number remembered from yesterday may belong to another
+   tab today, and a new Hype tab could look like one that was refused. What was remembered is dropped at start. */
+chrome.runtime.onStartup.addListener(() => { chrome.storage.local.remove('hype'); });
 async function startHype(msg) {
   const pick = await hypeTab();
   if (pick.error) return { error: pick.error };
