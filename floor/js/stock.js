@@ -84,25 +84,28 @@
   /* ---------- open bottles: opened for glasses, tasted again after three days ---------- */
   K.V.open = function () {
     const body = h('div', { class: 'wrap page op' }), list = K.openBottles().slice().sort((a, b) => (b.due ? 1 : 0) - (a.due ? 1 : 0) || a.at - b.at);
-    body.append(h('h1', { class: 'ptitle' }, 'Open bottles'), h('p', { class: 'psub' }, 'A wine open for glasses is tasted again after ' + K.OPEN_DAYS + ' days. A glass is ' + K.GLASS_ML + ' ml: five to a bottle. A tasting-pairing pour is ' + K.PAIR_ML + ' ml: nine to a bottle.'));
+    body.append(h('h1', { class: 'ptitle' }, 'Open bottles'), h('p', { class: 'psub' }, 'Every wine with a part of a bottle on the shelf, from the count and the glasses sold since. A wine open for glasses is tasted again after ' + K.OPEN_DAYS + ' days. A glass is ' + K.GLASS_ML + ' ml: five to a bottle. A tasting-pairing pour is ' + K.PAIR_ML + ' ml: nine to a bottle.'));
     if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn primary wide op-add', onclick: () => { ui.sheet = { type: 'openadd' }; K.render(); } }, K.icon('plus'), 'I opened a bottle'));
     if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn wide op-bad', onclick: () => { ui.sheet = { type: 'openadd', bad: true }; K.render(); } }, K.icon('trash'), 'I opened one and it was bad'));
     if (!list.length) body.append(h('div', { class: 'empty' }, h('strong', null, 'No bottle is open'), 'When you open a wine for glasses, add it here. After ' + K.OPEN_DAYS + ' days it asks to be tasted.'));
     body.append(h('div', { class: 'op-list' }, list.map((o) => {
       const dayNo = o.days + 1, past = o.days >= K.OPEN_DAYS;
-      const txt = past ? 'Open ' + o.days + ' days · ' + (o.due ? 'taste it today' : 'tasted, still good')
-        : (o.days === 0 ? 'Opened today' : o.days === 1 ? 'Opened yesterday' : 'Opened ' + o.days + ' days ago') + ' · day ' + dayNo + ' of ' + K.OPEN_DAYS;
+      /* found open at a count, it may have been open longer: say so instead of "opened" */
+      const since = o.seen ? (o.days === 0 ? 'Open at the count today' : o.days === 1 ? 'Open at the count yesterday' : 'Open at the count ' + o.days + ' days ago')
+        : o.days === 0 ? 'Opened today' : o.days === 1 ? 'Opened yesterday' : 'Opened ' + o.days + ' days ago';
+      const txt = past ? 'Open ' + o.days + ' days · ' + (o.due ? 'taste it today' : 'tasted, still good') : since + ' · day ' + dayNo + ' of ' + K.OPEN_DAYS;
       const bar = [];
       for (let i = 1; i <= K.OPEN_DAYS; i++) bar.push(h('span', { class: i <= dayNo ? 'on' : '' }));
       bar.push(h('span', { class: past ? 'over' : 'none' }));
       return h('section', { class: 'op-card' + (o.due ? ' due' : '') },
         h('button', { type: 'button', class: 'op-head', onclick: () => K.go('winepage', { id: o.w.id }) }, K.wineLabel(o.w, 'mini'),
-          h('span', { class: 'to-txt' }, h('b', null, title(o.w)), h('span', { class: o.due ? 'st-due' : 'muted' }, txt + (o.who ? ' · ' + o.who : '')))),
+          h('span', { class: 'to-txt' }, h('b', null, title(o.w)), h('span', { class: o.due ? 'st-due' : 'muted' }, txt + (o.who ? ' · ' + o.who : '')),
+            o.part != null ? h('span', { class: 'op-left' }, h('span', { class: 'bin-glass', style: '--f:' + o.part }), K.partText(o.w, o.part)) : null)),
         h('div', { class: 'op-bar', role: 'img', 'aria-label': 'Day ' + dayNo + ', tasted again after ' + K.OPEN_DAYS }, bar),
         K.canWrite() && o.due ? h('button', { type: 'button', class: 'btn wide op-good', onclick: () => { K.openNote(o.w, 'ok', o.id); K.toast(o.w.name + ': still good. It asks again tomorrow.'); } }, K.icon('check'), 'Tasted it: still good') : null,
         K.canWrite() ? h('div', { class: 'op-two' },
           h('button', { type: 'button', class: 'btn', onclick: () => { K.openNote(o.w, 'gone', o.id); K.toast(o.w.name + ': finished'); } }, 'Finished'),
-          h('button', { type: 'button', class: 'btn' + (o.due ? ' op-bin' : ''), onclick: () => { ui.sheet = { type: 'openbin', id: o.id, w: o.w.id }; K.render(); } }, K.icon('trash'), 'Throw away')) : null);
+          h('button', { type: 'button', class: 'btn' + (o.due ? ' op-bin' : ''), onclick: () => { ui.sheet = { type: 'openbin', id: o.id, w: o.w.id, part: o.part }; K.render(); } }, K.icon('trash'), 'Throw away')) : null);
     })));
     return { top: sub('Stock', () => K.back('stock')), body: body, tabs: false };
   };
@@ -125,6 +128,7 @@
     const bin = (frac, label) => { K.openNote(w, 'bin', S.id, -frac); ui.sheet = null; K.render(); K.toast(w.name + ': thrown away' + (frac ? ', ' + label + ' off the stock' : '')); };
     return K.sheet('Throw away · ' + w.name, h('div', { class: 'stack' },
       h('p', null, 'How much was left in the bottle?'),
+      S.part ? h('button', { type: 'button', class: 'btn primary wide', onclick: () => bin(S.part, K.partText(w, S.part).replace(/ left$/, '')) }, 'What the book has: ', K.partText(w, S.part)) : null,
       h('div', { class: 'bin-grid' },
         /* in glasses: that is how the floor thinks of an open bottle, and how Hype takes it off (0.2 of a bottle each) */
         Array.from({ length: Math.max(1, K.poursIn(w) - 1) }, (_, i) => [(i + 1) / K.poursIn(w), i + 1 === 1 ? '1 glass' : (i + 1) + ' glasses']).concat([[1, 'Almost full']]).map((x) => h('button', { type: 'button', class: 'btn bin-btn', onclick: () => bin(x[0], x[1].toLowerCase()) }, h('span', { class: 'bin-glass', style: '--f:' + x[0] }), x[1]))),

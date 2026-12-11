@@ -1169,3 +1169,8 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 /* a guest who has ordered an expensive bottle: a small wine bottle */
 .gst-mark.m-wine { display: inline-block; width: .9em; height: 1.25em; vertical-align: -0.25em; background: #C2415E; -webkit-mask: var(--bottle) center / contain no-repeat; mask: var(--bottle) center / contain no-repeat;
   --bottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 26'%3E%3Cpath d='M3.6 0h2.8v7.2c0 1.4 2.6 2.4 2.6 5.3V24a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V12.5c0-2.9 2.6-3.9 2.6-5.3z'/%3E%3C/svg%3E"); }
+
+/* what is left in an open bottle, by the book */
+.op-left { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-weight: 700; font-size: .9rem; }
+.op-left .bin-glass { flex: none; }
+.op-left .bin-glass { width: 12px; height: 24px; border-width: 1.5px; border-radius: 2px 2px 4px 4px; }

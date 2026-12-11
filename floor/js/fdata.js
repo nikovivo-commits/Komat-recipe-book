@@ -411,16 +411,86 @@
   K.PAIR_ML = 80;
   K.glassMl = (w) => (w && +w.glassCl ? Math.round(+w.glassCl * 10) : K.GLASS_ML);
   K.poursIn = (w, ml) => Math.floor((K.bottleL(w) * 1000) / (ml || K.glassMl(w)) + 0.001);
+  /* The part of a bottle the book has for a wine: 2.4 bottles is two full ones and an open one with 0.4 left.
+     Null when there is no count, or nothing open by the book. */
+  K.openPart = function (w) {
+    if (!w || K.isDrink(w) || !D.cellar[w.id]) return null;
+    const n = K.stockOf(w.id);
+    if (n == null || n <= 0) return null;
+    const f = Math.round((n - Math.floor(n + 0.001)) * 100) / 100;
+    return f < 0.05 || f > 0.97 ? null : f;
+  };
+  /* how many glasses that is, for the floor: "2 glasses", "under a glass", "almost full" */
+  K.partText = function (w, f) {
+    const all = K.poursIn(w), g = Math.round(f * all);
+    return g <= 0 ? 'under a glass left' : g >= all ? 'almost full' : g === 1 ? 'about 1 glass left' : 'about ' + g + ' glasses left';
+  };
+  /* Which open bottle that is. The count and the sales only give a number; a note kept beside them
+     (fohsettings/openstate) says, for each wine, since when the bottle now open has been open. A part that gets
+     smaller is the same bottle being poured. A part that gets bigger means that one was finished and a new one
+     opened. Bottles sold whole and deliveries leave the part as it was, so they change nothing here.
+     Each line: c = the count it belongs to, f = the part last seen (0: none open), at = open since, seen = 1 when
+     it was found open at a count (so it may have been open longer). A floor manager's phone keeps the note. */
+  K.setOpenState = function (doc) { let m = {}; try { m = JSON.parse((doc && doc.json) || '{}') || {}; } catch (e) { m = {}; } D.openState = m; };
+  let trackT = null;
+  K.openTrack = function () {
+    clearTimeout(trackT);
+    trackT = setTimeout(() => {
+      if (!K.canEdit || !K.canEdit() || !D.winesLoaded || !D.settingsLoaded || !D.cellarLoaded || !D.movesLoaded || !D.openState) return;
+      const m = Object.assign({}, D.openState), now = Date.now();
+      let changed = false;
+      const put = (id, e) => { m[id] = e; changed = true; };
+      K.takeList().forEach((w) => {
+        if (K.isDrink(w)) return;
+        const c = D.cellar[w.id], prev = m[w.id];
+        if (!c) { if (prev) { delete m[w.id]; changed = true; } return; }
+        const f = K.openPart(w) || 0;
+        if (!prev) {
+          /* first look: the part at the count against the part now says whether a new one was opened since */
+          const sold = K.soldSince(w) || 0, was = K.stockOf(w.id) + sold, f0 = Math.round((was - Math.floor(was + 0.001)) * 100) / 100;
+          if (f) put(w.id, f > f0 + 0.05 ? { c: c.at, f: f, at: (D.sold && D.sold.at > c.at && D.sold.at) || now } : { c: c.at, f: f, at: c.at, seen: 1 });
+          else if (f0 >= 0.05) put(w.id, { c: c.at, f: 0, at: now });
+          return;
+        }
+        if (prev.c !== c.at) {
+          /* counted again: the same bottle if the part did not grow */
+          put(w.id, f && prev.f && f <= prev.f + 0.05 ? { c: c.at, f: f, at: prev.at, seen: prev.seen || 0 } : f ? { c: c.at, f: f, at: c.at, seen: 1 } : { c: c.at, f: 0, at: prev.f ? c.at : prev.at });
+          return;
+        }
+        if (f > prev.f + 0.05) put(w.id, { c: c.at, f: f, at: now });
+        else if (f < prev.f - 0.005) put(w.id, f ? Object.assign({}, prev, { f: f }) : { c: c.at, f: 0, at: now });
+      });
+      if (!changed) return;
+      D.openState = m;
+      K.refresh();
+      try { K.db.doc('fohsettings/openstate').set({ json: JSON.stringify(m), at: now }).catch(() => { /* the next change tries again */ }); } catch (e) { /* no database yet */ }
+    }, 1200);
+  };
   K.openBottles = function () {
-    const open = {}, now = Date.now();
-    D.moves.slice().sort((a, b) => a.at - b.at).forEach((m) => {
+    const open = {}, now = Date.now(), st = D.openState || {}, shut = {}, ok = {};
+    const moves = D.moves.slice().sort((a, b) => a.at - b.at);
+    moves.forEach((m) => {
       if (m.why === 'open') open[m.id] = { id: m.id, w: K.wine(m.w), at: m.at, who: m.name || '', ok: 0 };
-      else if (m.ref && open[m.ref]) { if (m.why === 'ok') open[m.ref].ok = m.at; else if (m.why === 'gone' || m.why === 'bin') delete open[m.ref]; }
+      else if (m.ref) {
+        if (m.why === 'ok') { ok[m.ref] = m.at; if (open[m.ref]) open[m.ref].ok = m.at; }
+        else if (m.why === 'gone' || m.why === 'bin') { shut[m.ref] = true; delete open[m.ref]; }
+      }
+    });
+    /* a bottle somebody wrote up is over once the book has seen a newer one opened */
+    Object.keys(open).forEach((k) => { const o = open[k], e = o.w && st[o.w.id]; if (e && !e.seen && e.at > o.at) delete open[k]; });
+    const has = {};
+    Object.keys(open).forEach((k) => { if (open[k].w) has[open[k].w.id] = true; });
+    /* and the ones only the book knows of: a part of a bottle on the shelf that nobody wrote up */
+    Object.keys(st).forEach((id) => {
+      const e = st[id], w = K.wine(id), ref = 'bk_' + id + '_' + e.at;
+      if (!w || !e.f || has[id] || shut[ref] || K.openPart(w) == null) return;
+      open[ref] = { id: ref, w: w, at: e.at, who: '', ok: ok[ref] || 0, book: true, seen: !!e.seen };
     });
     return Object.keys(open).map((k) => open[k]).filter((o) => o.w).map((o) => {
       o.days = Math.floor((now - o.at) / 86400000);
       /* from the third day it is tasted every day it stays open */
       o.due = o.days >= K.OPEN_DAYS && now - Math.max(o.ok, 0) > 20 * 3600000;
+      o.part = K.openPart(o.w);
       return o;
     }).sort((a, b) => a.at - b.at);
   };
@@ -633,9 +703,9 @@
     list('wines', (l) => { D.wines = l.map(K.normWine); D.winesLoaded = true; });
     list('dishnotes', (l) => { D.notes = byId(l); });
     list('glossary', (l) => { D.gloss = byId(l); });
-    list('cellar', (l) => { D.cellar = byId(l); });
+    list('cellar', (l) => { D.cellar = byId(l); D.cellarLoaded = true; K.openTrack(); });
     /* bottles in and out from the last three months (a count resets what came before) */
-    list('cellarmoves', (l) => { D.moves = l; }, db.collection('cellarmoves').where('at', '>=', Date.now() - 92 * 86400000));
+    list('cellarmoves', (l) => { D.moves = l; D.movesLoaded = true; K.openTrack(); }, db.collection('cellarmoves').where('at', '>=', Date.now() - 92 * 86400000));
     list('quizq', (l) => { D.quizq = l; });
     /* the kitchen book's events, for the floor to read (only the shared database has them) */
     if (K.mode === 'firebase') db.collection('events').onSnapshot((s) => { D.events = s.docs.map((x) => Object.assign(K.clone(x.data() || {}), { id: x.id })); K.refresh(); }, () => { /* not readable: the page says there are none */ });
@@ -653,6 +723,8 @@
       /* a fresher read made on this phone is not replaced by an older saved one */
       if (m.hypestock && (!D.hypeStock || (m.hypestock.at || 0) >= (D.hypeStock.at || 0))) K.setHypeStock(m.hypestock);
       K.setSold(m.sold || null);
+      K.setOpenState(m.openstate || null);
+      K.openTrack();
     });
   };
   K.subscribeBugs = function () { /* the kitchen book keeps the problem reports */ };

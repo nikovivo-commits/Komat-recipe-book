@@ -39,7 +39,7 @@
             D.hypeUrl ? h('button', { type: 'button', class: 'btn small', disabled: ui.hypeBusy ? true : null, onclick: refresh }, ui.hypeBusy ? 'Reading…' : 'Refresh stock') : null)
             : h('div', { class: 'ct-hype' }, h('span', null, 'The Hype sheet is not connected. The count still works; sales are then taken off by hand.'))),
         h('li', null, h('b', null, 'Count every place a bottle is kept:'), ' the bar, the cellar, the kitchen. One number for all of it.'),
-        h('li', null, h('b', null, 'An open bottle counts as a part:'), ' two full ones and a half-full one is 2.5. The pad has a “+ half” key for it.')),
+        h('li', null, h('b', null, 'An open bottle counts as a part:'), ' two full ones and a half-full one is 2.5. For wine, count the glasses left in it: the pad’s “+ glass” key adds one glass (0.2), so two full bottles and two glasses is 2.4. The open bottle then shows under Open bottles.')),
       K.canEdit() ? h('button', { class: 'btn primary wide big', type: 'button', onclick: () => { ui.count = null; K.startTake(); } }, 'Start the count')
         : h('p', { class: 'banner' }, 'The owner or a floor manager starts the count. Once it is started, you can count here.')));
   }
@@ -121,7 +121,7 @@
     document.querySelectorAll('.ct-row.active').forEach((r) => r.classList.remove('active'));
     const r = document.getElementById('ctr-' + id), w = K.wine(id), p = document.getElementById('ct-pad');
     if (r) r.classList.add('active');
-    if (p) { p.hidden = false; const nm = document.getElementById('ct-pad-name'); if (nm) nm.textContent = w ? title(w) : ''; }
+    if (p) { p.hidden = false; const nm = document.getElementById('ct-pad-name'); if (nm) nm.textContent = w ? title(w) : ''; const gl = document.getElementById('ct-glass'); if (gl) gl.hidden = !(w && !K.isDrink(w)); }
     const page = document.querySelector('.count-page');
     if (page) page.classList.add('pad-on');
     /* the row sits in the gap between the progress strip and the pad */
@@ -148,6 +148,8 @@
     if (k === 'back') setValue(v.slice(0, -1));
     else if (k === '.') { if (!v.includes('.') && !v.includes(',')) setValue((v || '0') + '.'); }
     else if (k === 'half') { const n = num(v.replace(/[.,]$/, '')) || 0; setValue(String(Math.round((n + 0.5) * 10) / 10)); }
+    /* one more glass in the open bottle: a fifth of a bottle; a fifth glass makes it a full one */
+    else if (k === 'glass') { const n = num(v.replace(/[.,]$/, '')) || 0, w = K.wine(C().active); setValue(String(Math.round((n + 1 / K.poursIn(w || { colour: 'red' })) * 10) / 10)); }
     else if (k === 'none') { setValue('0'); next(); }
     else if (v.replace(/\D/g, '').length < 5) setValue(v === '0' ? k : v + k);
   }
@@ -168,6 +170,7 @@
         h('span', { class: 'ct-pad-name', id: 'ct-pad-name' }, w ? title(w) : ''),
         h('button', { type: 'button', class: 'ct-quick', onpointerdown: (e) => e.preventDefault(), onclick: () => press('none') }, 'None'),
         h('button', { type: 'button', class: 'ct-quick', onpointerdown: (e) => e.preventDefault(), onclick: () => press('half') }, '+ half'),
+        h('button', { type: 'button', class: 'ct-quick', id: 'ct-glass', hidden: w && !K.isDrink(w) ? null : true, onpointerdown: (e) => e.preventDefault(), onclick: () => press('glass') }, '+ glass'),
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Hide the number pad', onclick: hidePad }, K.icon('down'))),
       h('div', { class: 'ct-keys', role: 'group', 'aria-label': 'Number pad' },
         ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => key(d, d)),
