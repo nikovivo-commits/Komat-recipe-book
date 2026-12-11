@@ -118,6 +118,7 @@
             /* where the number comes from: the count, and what the sales have taken off since */
             K.soldSince(w) != null ? h('p', { class: 'hint' + (n < 0 ? ' hb-old' : '') }, 'Counted ' + D.cellar[w.id].n + ', and ' + K.soldSince(w) + ' sold since.'
               + (D.sold && D.sold.upto ? ' Sales read up to ' + K.hm(D.sold.upto) + ' on ' + K.prettyDate(K.ymd(new Date(D.sold.upto)), { day: 'numeric', month: 'short' }) + '.' : '') + (n < 0 ? ' Below zero: more was sold than counted, count it again.' : '')) : null,
+            K.openPart(w) != null ? h('p', { class: 'hint' }, 'One bottle is open: ', K.partText(w, K.openPart(w))) : null,
             w.supplier ? h('p', { class: 'hint' }, 'Order from: ' + w.supplier) : null,
             K.canWrite() && !K.isDrink(w) ? h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: () => { K.openNote(w, 'open'); K.toast(w.name + ' opened. It asks to be tasted in ' + K.OPEN_DAYS + ' days.'); } }, K.icon('glass'), 'Opened a bottle for glasses')) : null,
             K.canWrite() ? h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', onclick: () => { ui.sheet = { type: 'count', id: w.id }; K.render(); } }, 'Count')) : null)
