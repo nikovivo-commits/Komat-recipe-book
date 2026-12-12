@@ -39,7 +39,8 @@
     setTimeout(() => K.refresh(true), ACK + 1000); setTimeout(() => K.refresh(true), WAIT + 2000);
     return K.db.doc('bosettings/hypesync').set(d).catch(K.writeFailed);
   };
-  function salesBar() {
+  /* `small`: only the round button and, apart from it, the line (the Open bottles page puts them where it wants) */
+  function salesBar(small) {
     if (!K.canEdit()) return null;
     watchSales();
     const g = D.hypeSync;
@@ -48,6 +49,8 @@
     const line = !g.station ? 'No restaurant computer is set up yet. Open the back office on it once.'
       : waiting(g) ? (busy(g) ? g.note || 'Asking the restaurant computer to read Hype… It takes a few minutes.' : 'The restaurant computer did not answer. Is it on, with Chrome and the back office open?')
         : g.err && !g.n && g.want !== 'stock' ? 'The last refresh failed: ' + g.err : upto;
+    if (small) return { btn: h('button', { type: 'button', class: 'btn op-ref' + (busy(g) ? ' spin' : ''), 'aria-label': 'Refresh from Hype', title: 'Refresh from Hype', disabled: !g.station || busy(g) ? '' : null, onclick: K.askSales }, K.icon('refresh')),
+      line: h('p', { class: 'op-ref-line' + (g.err && !waiting(g) && !g.n ? ' bad' : ''), role: 'status' }, line) };
     return h('div', { class: 'st-sales' + (g.err && !waiting(g) && !g.n ? ' bad' : '') },
       h('button', { type: 'button', class: 'btn', disabled: !g.station || busy(g) ? '' : null, onclick: K.askSales }, K.icon('refresh'), busy(g) ? 'Reading…' : 'Refresh from Hype'),
       h('span', { class: 'muted', role: 'status' }, line));
@@ -122,9 +125,11 @@
   K.V.open = function () {
     const body = h('div', { class: 'wrap page op' }), list = K.openBottles().slice().sort((a, b) => (b.due ? 1 : 0) - (a.due ? 1 : 0) || a.at - b.at);
     body.append(h('h1', { class: 'ptitle' }, 'Open bottles'), h('p', { class: 'psub' }, 'Every wine with a part of a bottle on the shelf, from the count and the glasses sold since. A wine open for glasses is tasted again after ' + K.OPEN_DAYS + ' days. A glass is ' + K.GLASS_ML + ' ml: five to a bottle. A tasting-pairing pour is ' + K.PAIR_ML + ' ml: nine to a bottle.'));
-    body.append(salesBar() || '');
+    const ref = salesBar(true);
     if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn primary wide op-add', onclick: () => { ui.sheet = { type: 'openadd' }; K.render(); } }, K.icon('plus'), 'I opened a bottle'));
-    if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn wide op-bad', onclick: () => { ui.sheet = { type: 'openadd', bad: true }; K.render(); } }, K.icon('trash'), 'I opened one and it was bad'));
+    const bad = K.canWrite() ? h('button', { type: 'button', class: 'btn wide op-bad', onclick: () => { ui.sheet = { type: 'openadd', bad: true }; K.render(); } }, K.icon('trash'), 'I opened one and it was bad') : null;
+    if (bad || ref) body.append(h('div', { class: 'op-row' }, bad, ref ? ref.btn : null));
+    if (ref) body.append(ref.line);
     if (!list.length) body.append(h('div', { class: 'empty' }, h('strong', null, 'No bottle is open'), 'When you open a wine for glasses, add it here. After ' + K.OPEN_DAYS + ' days it asks to be tasted.'));
     body.append(h('div', { class: 'op-list' }, list.map((o) => {
       const dayNo = o.days + 1, past = o.days >= K.OPEN_DAYS;
