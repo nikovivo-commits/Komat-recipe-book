@@ -604,6 +604,22 @@
     K.refresh(true);
     return K.db.doc('fohsettings/stocktake').set(doc).catch(K.writeFailed);
   };
+  /* the running count, or the last one, was really made at `t` (on paper): every number of it moves to that time */
+  K.setTakeTime = function (t) {
+    const take = D.take;
+    if (!take || !t) return Promise.resolve(0);
+    const end = take.done ? take.done + 5000 : Infinity;
+    const list = K.takeList().filter((w) => { const c = D.cellar[w.id]; return c && c.at >= take.at && c.at <= end; });
+    const cellar = Object.assign({}, D.cellar), writes = [];
+    list.forEach((w) => {
+      const c = Object.assign({}, D.cellar[w.id], { at: t, typed: D.cellar[w.id].typed || D.cellar[w.id].at });
+      cellar[w.id] = c; writes.push(K.db.doc('cellar/' + w.id).set(c).catch(K.writeFailed));
+    });
+    const doc = Object.assign({}, take, { at: t, asof: t });
+    D.cellar = cellar; D.take = doc;
+    K.refresh(true);
+    return Promise.all(writes.concat([K.db.doc('fohsettings/stocktake').set(doc).catch(K.writeFailed)])).then(() => list.length);
+  };
   /* close the count; `zeroRest`: what nobody found is not on the shelf, so it goes to 0 */
   K.endTake = function (zeroRest) {
     const take = K.takeOn();
@@ -618,7 +634,9 @@
   /* `quiet`: no redraw (the count page updates its own row, so the keyboard stays up); `extra`: marks kept with the count */
   K.countBottles = function (w, n, quiet, extra) {
     const prev = D.cellar[w.id], take = K.takeOn();
-    const doc = Object.assign({ n: Math.max(0, Math.round(+n * 100) / 100 || 0), at: Date.now(), by: myId(), name: K.myName() }, extra || {});
+    /* counted on paper earlier and typed in now: the count stands at the time of the paper, so what was sold in between is taken off */
+    const now = Date.now(), asof = take && take.asof && take.asof < now ? take.asof : 0;
+    const doc = Object.assign({ n: Math.max(0, Math.round(+n * 100) / 100 || 0), at: asof || now, by: myId(), name: K.myName() }, asof ? { typed: now } : {}, extra || {});
     /* what the book expected before this check: the difference is what went missing, or turned up.
        Counted a second time in the same stock take, the first expectation stands. */
     const again = !!(prev && take && prev.at >= take.at);

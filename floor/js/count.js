@@ -21,6 +21,11 @@
     return { top: top, body: body, tabs: false };
   };
 
+  /* counted on paper first, typed in later */
+  function paper(take) {
+    return h('p', { class: 'hint ct-paper' }, take.asof ? 'The numbers stand as counted ' + when(take.asof) + '. ' : 'Counted on paper earlier and typed in later? ',
+      h('button', { type: 'button', class: 'linkish', onclick: () => { ui.sheet = { type: 'takeat' }; K.render(); } }, take.asof ? 'Change the time' : 'Set the time of the count'));
+  }
   /* ---------- before the count ---------- */
   function start(body) {
     const all = K.takeList(), last = D.take && D.take.done ? D.take : null, hs = D.hypeStock, t = hs ? hs.exported || hs.at : 0;
@@ -31,6 +36,7 @@
       h('p', { class: 'muted' }, 'The list is your drinks menu: ' + all.length + ' bottles and drinks. A bottle on the shelf that is not on it, you add as you go. Each number is saved as you type it, and several phones can count at the same time.'),
       last ? h('p', { class: 'hint' }, 'The last count ended ' + when(last.done) + (last.endName ? ' · ' + last.endName : '') + '. ',
         h('button', { type: 'button', class: 'linkish', onclick: () => { ui.sheet = { type: 'diffs' }; K.render(); } }, 'See what it found')) : null,
+      last && K.canEdit() ? paper(last) : null,
       h('ol', { class: 'ct-steps' },
         h('li', null, h('b', null, 'Count while the bar is closed.'), ' A bottle sold in the middle of the count makes the numbers wrong.'),
         h('li', null, h('b', null, 'Get a fresh read of Hype first.'), ' Ask for it on the restaurant computer, then press Refresh.',
@@ -69,6 +75,7 @@
         h('div', { class: 'ct-bar', 'aria-hidden': 'true' }, h('span', { id: 'ct-fill', style: 'width:' + p.pct + '%' }))),
       K.searchBox('cq', S.q, 'Search a bottle', (v) => { S.q = v; S.keep = {}; K.render(); })));
     body.append(h('p', { class: 'muted ct-since' }, 'Started ' + when(take.at) + (take.name ? ' by ' + take.name : '') + '. Search in English or Bulgarian.'));
+    if (K.canEdit()) body.append(paper(take));
     const todo = all.filter((w) => !K.countedIn(w, take)).length;
     body.append(h('div', { class: 'chips filters' },
       K.seg([['todo', 'To count · ' + todo], ['done', 'Counted · ' + (all.length - todo)], ['', 'All']], S.f, (v) => { S.f = v; S.keep = {}; K.render(); }, { class: 'seg small-seg', 'aria-label': 'Show' })));
@@ -231,6 +238,28 @@
   };
 
   /* closing the count: what nobody found is either not on the shelf, or was simply skipped */
+  K.SHEETS.takeat = function () {
+    const take = D.take, S = ui.sheet;
+    if (!take) return null;
+    const pad = (n) => (n < 10 ? '0' : '') + n;
+    const d0 = new Date(take.asof || take.at);
+    if (S.day == null) { S.day = K.ymd(d0); S.time = pad(d0.getHours()) + ':' + pad(d0.getMinutes()); }
+    const days = [0, -1, -2, -3, -4, -5, -6].map((n) => K.day(n));
+    const save = () => {
+      const p = String(S.time || '').split(':'), t = new Date(+S.day.slice(0, 4), +S.day.slice(5, 7) - 1, +S.day.slice(8, 10), +p[0] || 0, +p[1] || 0).getTime();
+      if (!S.time || !(t <= Date.now())) { K.toast('Pick a time that has passed.', { tone: 'bad' }); return; }
+      ui.sheet = null;
+      K.setTakeTime(t).then((n) => K.toast('The count now stands at ' + when(t) + (n ? ' · ' + n + ' numbers moved' : '')));
+      K.render();
+    };
+    return K.sheet('When the shelf was counted', h('div', { class: 'stack' },
+      h('p', { class: 'hint' }, 'If the bottles were counted on paper and typed in later, give the time of the paper count. Everything sold after that time is then taken off the numbers.'),
+      K.field('Day',
+        h('select', { class: 'input', id: 'tt-day', onchange: (e) => { S.day = e.target.value; } }, days.map((d, i) => h('option', { value: d, selected: d === S.day ? true : null }, i === 0 ? 'Today' : i === 1 ? 'Yesterday' : K.prettyDate(d, { weekday: 'long', day: 'numeric', month: 'short' }))))),
+      K.field('Time',
+        h('input', { class: 'input', id: 'tt-time', type: 'time', value: S.time, oninput: (e) => { S.time = e.target.value; } })),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: save }, 'Save the time')));
+  };
   K.SHEETS.takeend = function () {
     const take = K.takeOn();
     if (!take) return null;
