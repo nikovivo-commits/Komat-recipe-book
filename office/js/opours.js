@@ -61,7 +61,9 @@
     if (!counted.length) return null;
     /* from the oldest count, three months back at most: the bottles in and out are kept as long */
     const first = Math.max(Math.min.apply(null, counted.map((w) => D.cellar[w.id].at || 0)), Date.now() - 92 * 86400000);
-    const sold = {};
+    /* and why: for each drink, the articles that took something off it, with how many were sold and the part of
+       a bottle each takes. Kept on this device for the drink's own sheet, so a wrong number can be traced. */
+    const sold = {}, why = {};
     let upto = 0;
     for (let d = K.parseYmd(K.ymd(new Date(first))); K.ymd(d) <= K.day(0); d = K.addDays(d, 1)) {
       const day = K.ymd(d), rows = cache[day] || (cache[day] = await K.calRows(day));
@@ -71,12 +73,15 @@
         if (!q) return;
         const rule = K.pourOf(String(r[R.item] || ''), r[R.cat]);
         if (!rule) return;
-        rule.forEach((p) => { const c = D.cellar[p[0]]; if (c && ts >= c.at) sold[p[0]] = (sold[p[0]] || 0) + q * (+p[1] || 0); });
+        rule.forEach((p) => { const c = D.cellar[p[0]]; if (!c || ts < c.at) return;
+          sold[p[0]] = (sold[p[0]] || 0) + q * (+p[1] || 0);
+          const a = String(r[R.item] || ''), e = (why[p[0]] = why[p[0]] || {})[a] || (why[p[0]][a] = [0, +p[1] || 0]); e[0] += q; });
       });
     }
     const m = {};
     Object.keys(sold).forEach((id) => { if (Math.abs(sold[id]) > 0.0005) m[id] = [r3(sold[id]), D.cellar[id].at]; });
     const json = JSON.stringify(m);
+    K.soldWhy = why; K.soldWhyAt = Date.now(); K.refresh();
     if (D.sold && JSON.stringify(D.sold.m) === json && D.sold.upto === upto) return D.sold;
     const doc = { at: Date.now(), upto: upto, json: json, by: K.myName() };
     K.setSold(doc); K.refresh(true);

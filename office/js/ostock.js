@@ -133,6 +133,13 @@
         fact('Keep at least', String(w.par || 0)),
         w.supplier ? fact('Supplier', w.supplier) : null,
         n != null && K.costOf(w) ? fact('Worth at cost', K.eur(Math.max(0, n) * K.costOf(w))) : null),
+      /* where "sold since the count" comes from, article by article */
+      sold == null || !K.soldWhy ? null : K.soldWhy[w.id] ? h('div', { class: 'o-why' }, h('span', { class: 'label' }, 'What the sales took off since the count'),
+        h('ul', null, Object.keys(K.soldWhy[w.id]).map((a) => ({ a: a, q: K.soldWhy[w.id][a][0], p: K.soldWhy[w.id][a][1] })).sort((x, y) => y.q * y.p - x.q * x.p).map((x) => h('li', null,
+          h('span', null, K.num(Math.round(x.q * 100) / 100) + ' × ' + x.a, h('small', { class: 'muted' }, Math.abs(x.p - 1) < 0.001 ? ' · a bottle each' : ' · ' + Math.round(x.p * K.bottleL(w) * 1000) + ' ml each')),
+          h('b', null, K.qtyText(Math.round(x.q * x.p * 100) / 100))))),
+        h('p', { class: 'hint' }, 'A line that is wrong here is fixed under “What a sale takes off”.'))
+        : h('p', { class: 'hint' }, 'No sale since the count was matched to this drink. If it was sold, look for its article under “What a sale takes off”, in “Not matched”.'),
       K.canEdit() ? h('form', { class: 'o-inline', onsubmit: (e) => { e.preventDefault(); saveCost(); } },
         K.field('Cost of one bottle, without VAT', h('input', { class: 'input mono', id: 'dr-cost', inputmode: 'decimal', value: S.cost, placeholder: 'e.g. 12,40', oninput: (e) => { S.cost = e.target.value; } })),
         h('button', { class: 'btn', type: 'submit' }, 'Save')) : null,
