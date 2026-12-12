@@ -320,3 +320,9 @@ button.ch-row:hover .ch-name { text-decoration: underline; text-decoration-color
 .o-short ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .o-short li { line-height: 1.45; color: var(--soft); }
 .o-short li b { color: var(--ink); font-weight: 600; }
+
+/* a drink's sheet: which articles took what off it */
+.o-why ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.o-why li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+.o-why li b { flex: none; font-weight: 600; }
+.o-why li small { font-size: .8rem; }
