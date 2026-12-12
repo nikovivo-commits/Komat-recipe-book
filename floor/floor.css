@@ -1174,3 +1174,9 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .op-left { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-weight: 700; font-size: .9rem; }
 .op-left .bin-glass { flex: none; }
 .op-left .bin-glass { width: 12px; height: 24px; border-width: 1.5px; border-radius: 2px 2px 4px 4px; }
+
+/* Refresh from Hype: the button and what it last did */
+.st-sales { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 14px; }
+.st-sales .btn { min-height: 44px; flex: none; }
+.st-sales span { flex: 1; min-width: 180px; font-size: .9rem; }
+.st-sales.bad span { color: #FFB3B3; }

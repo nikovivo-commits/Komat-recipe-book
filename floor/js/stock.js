@@ -16,6 +16,43 @@
   };
   const sub = (label, onBack) => K.subbar(label, onBack, null, '');
 
+  /* ---------- Refresh: ask the restaurant computer to read Hype's sales ----------
+     The same request the back office writes (office/js/osync.js): the computer in the restaurant reads the sales
+     lines off Hype's page, the back office open on it works out what was sold of each bottle, and the numbers
+     here, the open bottles with them, follow. Only the owner and floor managers may ask. */
+  const WAIT = 6 * 60000, ACK = 90000;
+  let hsOn = false;
+  function watchSales() {
+    if (hsOn || !K.db || !K.canEdit()) return; hsOn = true;
+    try { K.db.doc('bosettings/hypesync').onSnapshot((d) => { D.hypeSync = (d.exists !== false && d.data && d.data()) || {}; K.refresh(); }, () => { D.hypeSync = null; }); } catch (e) { hsOn = false; }
+  }
+  const waiting = (g) => !!(g && g.ask && g.for !== g.ask);
+  const busy = (g) => waiting(g) && (Date.now() - g.ask < ACK || (g.seen === g.ask && Date.now() - g.ask < WAIT));
+  K.askSales = function () {
+    const g = D.hypeSync || {}, biz = K.day(new Date().getHours() < 5 ? -1 : 0);
+    /* from the day the sales were last read up to, so a day nobody asked on is not left out; a week back at most */
+    const last = D.sold && D.sold.upto ? K.ymd(new Date(D.sold.upto)) : biz;
+    const from = [K.day(-6), [biz, last].sort()[0]].sort()[1];
+    const d = Object.assign({}, g, { ask: Date.now(), by: K.myName(), want: 'sales', from: from, to: K.day(0), err: '', note: '' });
+    delete d.id;
+    D.hypeSync = d; K.refresh(true);
+    setTimeout(() => K.refresh(true), ACK + 1000); setTimeout(() => K.refresh(true), WAIT + 2000);
+    return K.db.doc('bosettings/hypesync').set(d).catch(K.writeFailed);
+  };
+  function salesBar() {
+    if (!K.canEdit()) return null;
+    watchSales();
+    const g = D.hypeSync;
+    if (!g) return null;
+    const upto = D.sold && D.sold.upto ? 'Sales read up to ' + when(D.sold.upto) : 'The sales have not been read yet';
+    const line = !g.station ? 'No restaurant computer is set up yet. Open the back office on it once.'
+      : waiting(g) ? (busy(g) ? g.note || 'Asking the restaurant computer to read Hype… It takes a few minutes.' : 'The restaurant computer did not answer. Is it on, with Chrome and the back office open?')
+        : g.err && !g.n && g.want !== 'stock' ? 'The last refresh failed: ' + g.err : upto;
+    return h('div', { class: 'st-sales' + (g.err && !waiting(g) && !g.n ? ' bad' : '') },
+      h('button', { type: 'button', class: 'btn', disabled: !g.station || busy(g) ? '' : null, onclick: K.askSales }, K.icon('refresh'), busy(g) ? 'Reading…' : 'Refresh from Hype'),
+      h('span', { class: 'muted', role: 'status' }, line));
+  }
+
   /* ---------- the Stock tab ---------- */
   K.V.stock = function () {
     const body = h('div', { class: 'page' }), w = h('div', { class: 'wrap st' });
@@ -29,7 +66,7 @@
         h('div', { class: 'btns center' }, h('button', { class: 'btn primary', type: 'button', onclick: () => K.go('wine') }, 'Go to the drinks'))));
       return { body: body, solid: true };
     }
-    w.append(hypeLine(), takeBar());
+    w.append(hypeLine(), salesBar() || '', takeBar());
     const by = { out: [], low: [], none: [], ok: [] };
     all.forEach((x) => by[K.stockState(x)].push(x));
     const tile = (st, label) => h('button', { type: 'button', class: 'st-tile t-' + st, 'aria-pressed': ui.stockF === st ? 'true' : 'false', onclick: () => { ui.stockF = ui.stockF === st ? '' : st; K.render(); } },
@@ -85,6 +122,7 @@
   K.V.open = function () {
     const body = h('div', { class: 'wrap page op' }), list = K.openBottles().slice().sort((a, b) => (b.due ? 1 : 0) - (a.due ? 1 : 0) || a.at - b.at);
     body.append(h('h1', { class: 'ptitle' }, 'Open bottles'), h('p', { class: 'psub' }, 'Every wine with a part of a bottle on the shelf, from the count and the glasses sold since. A wine open for glasses is tasted again after ' + K.OPEN_DAYS + ' days. A glass is ' + K.GLASS_ML + ' ml: five to a bottle. A tasting-pairing pour is ' + K.PAIR_ML + ' ml: nine to a bottle.'));
+    body.append(salesBar() || '');
     if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn primary wide op-add', onclick: () => { ui.sheet = { type: 'openadd' }; K.render(); } }, K.icon('plus'), 'I opened a bottle'));
     if (K.canWrite()) body.append(h('button', { type: 'button', class: 'btn wide op-bad', onclick: () => { ui.sheet = { type: 'openadd', bad: true }; K.render(); } }, K.icon('trash'), 'I opened one and it was bad'));
     if (!list.length) body.append(h('div', { class: 'empty' }, h('strong', null, 'No bottle is open'), 'When you open a wine for glasses, add it here. After ' + K.OPEN_DAYS + ' days it asks to be tasted.'));
