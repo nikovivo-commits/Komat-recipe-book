@@ -294,7 +294,7 @@
     const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v));
     /* closed days of other weeks must not change this week's draft */
     const inWeekShut = (plan.closed || []).filter((x) => dates.includes(x));
-    const R = rng(week + '|' + canon(Object.assign({}, plan, { closed: inWeekShut.length ? inWeekShut : undefined })) + '|' + (input.requests || []).map(canon).sort().join(',') + '|' + order.join(','));
+    const R = rng(week + '|' + canon(Object.assign({}, plan, { closed: inWeekShut.length ? inWeekShut : undefined, calmPeople: undefined })) + '|' + (input.requests || []).map(canon).sort().join(',') + '|' + order.join(','));
     const free = (id) => [0, 1, 2, 3, 4, 5, 6].filter((d) => !hardOff[id][d]);
 
     function start() {

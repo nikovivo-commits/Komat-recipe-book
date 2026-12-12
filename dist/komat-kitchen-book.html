@@ -8978,7 +8978,9 @@ window.KOMAT_PART_ART = [
     /* the seed must not depend on the order the database hands fields back in (it differs between phones and
        reads), or two phones show two different drafts of the same week: keys sorted, requests sorted */
     const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v));
-    const R = rng(week + '|' + canon(plan) + '|' + (input.requests || []).map(canon).sort().join(',') + '|' + order.join(','));
+    /* closed days of other weeks must not change this week's draft */
+    const inWeekShut = (plan.closed || []).filter((x) => dates.includes(x));
+    const R = rng(week + '|' + canon(Object.assign({}, plan, { closed: inWeekShut.length ? inWeekShut : undefined, calmPeople: undefined })) + '|' + (input.requests || []).map(canon).sort().join(',') + '|' + order.join(','));
     const free = (id) => [0, 1, 2, 3, 4, 5, 6].filter((d) => !hardOff[id][d]);
 
     function start() {
@@ -9737,6 +9739,8 @@ window.KOMAT_PART_ART = [
     if ((plan.calmWeeks || []).includes(wk)) return out;
     const works = (c) => { c = String(c || '').trim(); return !!c && !/^(0|X)$/i.test(c); };
     Object.keys(rows || {}).forEach((id) => {
+      /* someone who wanted the extra shifts that week (plan.calmPeople['2026-12-14'] = ['ali']): no sad faces for them */
+      if (((plan.calmPeople || {})[wk] || []).includes(id)) return;
       const s = plan.people[id] || {}, row = rows[id] || [], sts = (st || {})[id] || [], marks = {};
       const add = (i, k) => { if (!marks[i] || UNFAIR[k] > marks[i].n) marks[i] = { k: k, n: UNFAIR[k], why: WHY[k] }; };
       for (let i = 0; i < 7; i++) {

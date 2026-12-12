@@ -140,6 +140,8 @@
     if ((plan.calmWeeks || []).includes(wk)) return out;
     const works = (c) => { c = String(c || '').trim(); return !!c && !/^(0|X)$/i.test(c); };
     Object.keys(rows || {}).forEach((id) => {
+      /* someone who wanted the extra shifts that week (plan.calmPeople['2026-12-14'] = ['ali']): no sad faces for them */
+      if (((plan.calmPeople || {})[wk] || []).includes(id)) return;
       const s = plan.people[id] || {}, row = rows[id] || [], sts = (st || {})[id] || [], marks = {};
       const add = (i, k) => { if (!marks[i] || UNFAIR[k] > marks[i].n) marks[i] = { k: k, n: UNFAIR[k], why: WHY[k] }; };
       for (let i = 0; i < 7; i++) {
