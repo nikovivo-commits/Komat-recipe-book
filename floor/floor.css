@@ -1178,5 +1178,19 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 /* Refresh from Hype: the button and what it last did */
 .st-sales { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 14px; }
 .st-sales .btn { min-height: 44px; flex: none; }
-.st-sales span { flex: 1; min-width: 180px; font-size: .9rem; }
-.st-sales.bad span { color: #FFB3B3; }
+.st-sales > span { flex: 1; min-width: 150px; font-size: .9rem; }
+.st-sales.bad > span { color: #FFB3B3; }
+
+/* the same, small: on the Stock tab a pill with its line beside it; on Open bottles a round button beside "it was bad" */
+.st-sales { margin: 6px 0 12px; }
+.st-sales .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: .85rem; }
+.st-sales .btn svg { width: 16px; height: 16px; flex: none; }
+.st-sales > span { font-size: .82rem; }
+.op-row { display: flex; gap: 8px; margin-top: 8px; }
+.op-row .op-bad { flex: 1; min-width: 0; margin-top: 0; padding-inline: 10px; font-size: .92rem; }
+.op-ref { flex: none; width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.op-ref.spin svg { animation: op-spin 1.2s linear infinite; }
+@keyframes op-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .op-ref.spin svg { animation: none; } }
+.op-ref-line { margin: 6px 2px 0; font-size: .8rem; color: var(--muted); text-align: right; }
+.op-ref-line.bad { color: #FFB3B3; }
