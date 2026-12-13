@@ -600,14 +600,15 @@
   const KITCHEN = ['mKQ8WXbk6bOBUvAY6ej8bI8k7GN2', 'zZzbNN4BnrZDqvGeudp9bIyLf8n1'], NAMES = ['kolio', 'studena'];
   /* a safety catch: if the app was closed while the bubble was starting and did not get going, it stays off on that computer */
   let tried = false, broken = false;
-  try { broken = localStorage.getItem('kresStarting') === '1'; } catch (e) { /* no storage */ }
+  /* only for a few minutes: a computer that was simply closed too early gets the bubble back on its own */
+  try { const t = +localStorage.getItem('kresStarting') || 0; broken = t > 1 && Date.now() - t < 5 * 60000; } catch (e) { /* no storage */ }
   const mine = () => !broken && !!(K.me && K.me.id && K.mode === 'firebase' && K.ui.auth !== 'wait' && (KITCHEN.includes(K.me.id) || NAMES.includes(String(K.me.name || '').trim().toLowerCase())));
   let day = '', stopDay = null, stopTmr = null, stopSync = null, open = false, which = 'tonight';
   function watch() {
     const d = K.day(0);
     if (day === d) return;
     day = d;
-    if (!tried) { tried = true; try { localStorage.setItem('kresStarting', '1'); } catch (e) { /* no storage */ } }
+    if (!tried) { tried = true; try { localStorage.setItem('kresStarting', String(Date.now())); } catch (e) { /* no storage */ } }
     /* connect after this drawing of the page is done, never in the middle of it */
     setTimeout(() => connect(d), 400);
   }
