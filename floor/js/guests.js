@@ -366,7 +366,7 @@
         : h('p', { class: 'to-fine' }, 'No reservations for tonight yet.'),
       key.length ? h('div', { class: 'gst-list' }, key.slice(0, 6).map((r) => guestRow(r, false))) : null,
       key.length > 6 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.guestAll = false; ui.guestQ = ''; K.go('guests'); } }, 'See all ' + list.length + ' reservations') : null,
-      K.canEdit() && D.guestSync && D.guestSync.station ? h('div', { class: 'gst-sync' }, refreshBtn('btn small'), h('span', { class: 'muted' }, syncLine())) : null,
+      K.canWrite() && D.guestSync && D.guestSync.station ? h('div', { class: 'gst-sync' }, refreshBtn('btn small'), h('span', { class: 'muted' }, syncLine())) : null,
       h('p', { class: 'hint gst-age' }, 'Reservations as of ' + new Date(doc.updated || Date.now()).toLocaleString(K.locale || 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
   };
 
@@ -381,6 +381,8 @@
       h('button', { class: 'btn primary', type: 'button', onclick: () => { ui.sheet = { type: 'guestimport' }; K.render(); } }, K.icon('plus'), 'Bring in reservations'),
       h('button', { class: 'btn', type: 'button', onclick: () => { ui.sheet = { type: 'billimport' }; K.render(); } }, K.icon('list'), 'Bring in bills'),
       h('button', { class: 'btn', type: 'button', onclick: () => { ui.guestAll = !ui.guestAll; if (ui.guestAll) K.loadGuests().then(() => K.render(), K.writeFailed); K.render(); } }, K.icon('search'), ui.guestAll ? 'Tonight' : 'All guests')));
+    /* everyone on the floor can ask for fresh reservations; setting the computer up stays with the managers */
+    if (!edit && K.canWrite() && K.mode === 'firebase' && D.guestSync && D.guestSync.station) w.append(h('div', { class: 'gst-sync' }, refreshBtn('btn'), h('span', { class: 'muted' }, syncLine())));
     if (edit && K.mode === 'firebase') w.append(h('div', { class: 'gst-sync' }, D.guestSync && D.guestSync.station ? refreshBtn('btn') : null, h('span', { class: 'muted' }, syncLine())), stationBox());
     if (edit && ui.guestAll) { w.append(allList()); return { body: body }; }
     w.append(h('h2', { class: 'block-title' }, 'Tonight'));
@@ -482,7 +484,7 @@
   });
 
   /* ---------- Refresh: ask the restaurant's computer for fresh reservations ----------
-     A floor manager presses Refresh on any phone. That writes a request; the computer that stays in the
+     Anyone on the floor presses Refresh on any phone. That writes a request; the computer that stays in the
      restaurant (a browser with the reservation tool open, this book open in "restaurant computer" mode, and
      the Komat station extension) sees it, reads the reservations off the reservation tool's page, brings them
      in and writes back when it is done. It acts only when asked. */
