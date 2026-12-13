@@ -101,6 +101,12 @@ service cloud.firestore {
       allow read: if floorWriter();
       allow write: if floorAdmin();
     }
+    // Refresh: anyone on the floor may ask the restaurant computer for fresh reservations. They can set only the
+    // request itself (when, by whom, and clear the last error), nothing the computer writes back
+    match /fohsettings/guestsync {
+      allow update: if floorWriter() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ask', 'by', 'err'])
+        && request.resource.data.ask is number && request.resource.data.by is string && request.resource.data.err == '';
+    }
     match /guestpack/{id} {
       allow read, write: if floorAdmin();
     }

@@ -242,5 +242,15 @@ await expect('cook cannot write sales', false, () => setDoc(cook3.d('hypedays/20
 await expect('a viewer cannot read the sales', false, () => getDoc(watcher.d('hypedays/2026-10-26')));
 await expect('signed-out phone cannot read the sales', false, () => getDoc(nobody.d('hypedays/2026-10-26')));
 
+// Refresh: anyone on the floor asks the restaurant computer for fresh reservations, and can change nothing else of it
+const sync0 = { ask: 1, by: 'Chef', err: 'old', done: 5, for: 1, n: 3, station: 9, diag: ['x'] };
+await expect('head chef sets the reservation refresh up', true, () => setDoc(chef.d('fohsettings/guestsync'), sync0));
+await expect('waiter asks for fresh reservations', true, () => setDoc(waiter2.d('fohsettings/guestsync'), { ...sync0, ask: 100, by: 'Ana', err: '' }));
+await expect('...cannot change what the computer wrote', false, () => setDoc(waiter2.d('fohsettings/guestsync'), { ...sync0, ask: 101, by: 'Ana', err: '', n: 99 }));
+await expect('...cannot say it is done', false, () => setDoc(waiter2.d('fohsettings/guestsync'), { ...sync0, ask: 102, by: 'Ana', err: '', done: 200 }));
+await expect('...cannot write another floor setting', false, () => setDoc(waiter2.d('fohsettings/sold'), { at: 1 }));
+await expect('a viewer cannot ask for fresh reservations', false, () => setDoc(watcher.d('fohsettings/guestsync'), { ...sync0, ask: 300, by: 'P', err: '' }));
+await expect('head chef still writes all of it', true, () => setDoc(chef.d('fohsettings/guestsync'), { ...sync0, ask: 400, done: 401, n: 7 }));
+
 console.log(fails ? `\n${fails} FAILED` : '\nall rules checks passed');
 process.exit(fails ? 1 : 0);
