@@ -74,8 +74,9 @@
   /* ---------- pairing names: Hype writes Bulgarian, the wine list English ---------- */
   const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: '', ю: 'yu', я: 'ya' };
   const STOP = /^(vino|wine|butilka|bottle|chasha|glass|cherveno|bialo|byalo|red|white|rose|roze|the|and|years?|god|let|dzhin|gin|uiski|viski|vhiski|vodka|rom|rum|rakia|koniak|konak|liker|likior|bira|ber|tekila|bezalkoholno)$/;
-  /* written the way it sounds, so "Хендрикс" and "Hendrick's" come out alike */
-  const sound = (s) => String(s || '').toLowerCase().replace(/й/g, 'и').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '')
+  /* written the way it sounds, so "Хендрикс" and "Hendrick's" come out alike; "дж" is the soft g or the j of
+     the label ("Еледжия" is Elegia, "Санджовезе" Sangiovese, "Джак" Jack) */
+  const sound = (s) => String(s || '').toLowerCase().replace(/й/g, 'и').replace(/дж/g, 'г').replace(/j/g, 'g').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '')
     .replace(/[а-я]/g, (c) => (CYR[c] == null ? '' : CYR[c]))
     .replace(/ph/g, 'f').replace(/ck|qu|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/w/g, 'v').replace(/x/g, 'ks').replace(/th/g, 't').replace(/y/g, 'i').replace(/sch/g, 'sh')
     .replace(/([a-z])\1/g, '$1');
