@@ -2572,6 +2572,9 @@ body.viewer .mrow, body.viewer .todo, body.viewer .jobs, body.viewer .mrow-wrap 
 .kres { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow-y: auto; display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(0,0,0,.3); font-size: .88rem; }
 .kres-h { display: flex; align-items: center; gap: 8px; position: sticky; top: -12px; background: inherit; padding-block: 2px; }
 .kres-h b { font-size: .95rem; }
+.kres-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--line); }
+.kres-tabs button { border: 0; background: transparent; color: inherit; font: inherit; font-size: .82rem; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.kres-tabs button[aria-pressed="true"] { background: var(--surface); opacity: 1; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
 .kres-n { margin-right: auto; opacity: .7; }
 .kres-ref { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; padding: 0; }
 .kres-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

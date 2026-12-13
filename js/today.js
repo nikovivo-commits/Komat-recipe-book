@@ -602,7 +602,7 @@
   let tried = false, broken = false;
   try { broken = localStorage.getItem('kresStarting') === '1'; } catch (e) { /* no storage */ }
   const mine = () => !broken && !!(K.me && K.me.id && K.mode === 'firebase' && K.ui.auth !== 'wait' && (KITCHEN.includes(K.me.id) || NAMES.includes(String(K.me.name || '').trim().toLowerCase())));
-  let day = '', stopDay = null, stopSync = null, open = false;
+  let day = '', stopDay = null, stopTmr = null, stopSync = null, open = false, which = 'tonight';
   function watch() {
     const d = K.day(0);
     if (day === d) return;
@@ -616,6 +616,7 @@
   function connect(d) {
     if (day !== d) return;
     try { if (stopDay) stopDay(); stopDay = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.kres = (s && s.exists !== false && s.data && s.data()) || null; D.kresNo = false; K.refresh(); setTimeout(ok, 3000); }, () => { D.kresNo = true; K.refresh(); }); } catch (e) { /* no database */ }
+    try { if (stopTmr) stopTmr(); stopTmr = K.db.doc('guestdays/' + K.day(1)).onSnapshot((s) => { D.kresTmr = (s && s.exists !== false && s.data && s.data()) || null; K.refresh(); }, () => {}); } catch (e) { /* no database */ }
     if (!stopSync) try { stopSync = K.db.doc('fohsettings/guestsync').onSnapshot((s) => { D.kresSync = (s && s.data && s.data()) || {}; K.refresh(); }, () => {}); } catch (e) { /* no database */ }
   }
   const mins = (t) => { const m = /^(\d{1,2})[:.](\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
@@ -642,19 +643,26 @@
     const covers = list.reduce((a, r) => a + (+r.p || 0), 0);
     const diet = (r) => /allerg|алерг|celiac|целиак|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен|nut|ядк|ореh|fish|риба|shellfish|ракообр/i.test([r.nt, r.in, r.tg].join(' '));
     const note = (r) => [r.o, r.nt, r.in].filter(Boolean).join(' · ');
-        const off = g.station && Date.now() - g.station > 12 * 60000;
+    const off = g.station && Date.now() - g.station > 12 * 60000;
     const status = off ? 'The restaurant computer is off (last seen ' + clock(g.station) + '), so Refresh cannot work' : busy() ? 'Asking the restaurant computer…'
       : (doc && doc.updated ? 'Updated ' + clock(doc.updated) : '') + (g.err && g.done && (!doc || g.done > (doc.updated || 0)) ? (doc && doc.updated ? ' · ' : '') + 'the last try failed: ' + g.err : '');
-    const panel = open ? h('section', { class: 'kres', 'aria-label': 'Reservations tonight' },
+    /* tomorrow: the whole list, nobody has come yet */
+    const tdoc = D.kresTmr && D.kresTmr.date === K.day(1) ? D.kresTmr : null;
+    const tlist = (tdoc ? tdoc.list || [] : []).slice().sort((a, b) => String(a.t || '99').localeCompare(String(b.t || '99')));
+    const tmr = which === 'tomorrow';
+    const showDoc = tmr ? tdoc : doc, showList = tmr ? tlist : ahead, showN = tmr ? tlist.length : list.length, showPax = (tmr ? tlist : list).reduce((a, r) => a + (+r.p || 0), 0);
+    const tabs = h('div', { class: 'kres-tabs', role: 'group' },
+      [['tonight', 'Tonight'], ['tomorrow', 'Tomorrow']].map((x) => h('button', { type: 'button', 'aria-pressed': which === x[0] ? 'true' : 'false', onclick: () => { which = x[0]; K.render(); } }, x[1])));
+    const panel = open ? h('section', { class: 'kres', 'aria-label': 'Reservations' },
       h('div', { class: 'kres-h' },
-        h('b', null, 'Reservations tonight'),
-        h('span', { class: 'kres-n mono' }, doc ? list.length + ' · ' + covers + ' pax' : '–'),
+        tabs,
+        h('span', { class: 'kres-n mono' }, showDoc ? showN + ' · ' + showPax + ' pax' : '–'),
         h('button', { type: 'button', class: 'kres-ref' + (busy() ? ' spin' : ''), 'aria-label': 'Refresh reservations', title: 'Refresh reservations', disabled: busy() ? '' : null, onclick: ask }, K.icon('refresh')),
         h('button', { type: 'button', class: 'kres-ref', 'aria-label': 'Close', onclick: () => { open = false; K.render(); } }, K.icon('close'))),
       D.kresNo ? h('p', { class: 'kres-fine' }, 'This account cannot read the reservations.')
-        : !doc ? h('p', { class: 'kres-fine' }, 'No list for tonight yet. Tap the arrow to bring it in.')
-          : !ahead.length ? h('p', { class: 'kres-fine' }, list.length ? 'Everyone booked tonight is in.' : 'No reservations tonight.')
-            : h('ul', { class: 'kres-list' }, ahead.map((r) => h('li', { class: diet(r) ? 'diet' : null },
+        : !showDoc ? h('p', { class: 'kres-fine' }, tmr ? 'No list for tomorrow yet. Tap the arrow to bring it in.' : 'No list for tonight yet. Tap the arrow to bring it in.')
+          : !showList.length ? h('p', { class: 'kres-fine' }, tmr ? 'No reservations tomorrow yet.' : list.length ? 'Everyone booked tonight is in.' : 'No reservations tonight.')
+            : h('ul', { class: 'kres-list' }, showList.map((r) => h('li', { class: diet(r) ? 'diet' : null },
               h('span', { class: 'kres-t mono' }, r.t || '–'),
               h('span', { class: 'kres-p mono' }, r.p ? String(r.p) : ''),
               h('span', { class: 'kres-nm' }, r.name || 'Guest', r.tb ? h('i', null, ' · T' + r.tb) : null, note(r) ? h('small', null, note(r)) : null)))),
