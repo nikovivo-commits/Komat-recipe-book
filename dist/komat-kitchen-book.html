@@ -7431,7 +7431,10 @@ window.KOMAT_PART_ART = [
       tabBtn('today', 'check', 'Today', (todoN ? todoN + ' to do' : 'All done') + ' · ' + ready + '/' + items.length + ' ready', todoN > 0),
       tabBtn('tmr', 'note', 'Tomorrow', nTmr ? nTmr + ' to make' + (nNotes ? ' · ' + nNotes + (nNotes === 1 ? ' note' : ' notes') : '') : 'Write the prep list')));
     if (feat) w.append(h('div', { class: 'tt-today' }, tonightCard(feat)));
-    /* the reservations bubble is off for now: the kitchen computers stopped loading with it */
+    /* the reservations bubble (kitchen computers only); it can never stop the page from drawing */
+    let kres = null;
+    try { kres = K.kitchenRes ? K.kitchenRes() : null; } catch (e) { kres = null; }
+    if (kres) w.append(kres);
     const grid = h('div', { class: 'today-grid' });
     w.append(grid);
     const left = h('div', { class: 'today-main' });
@@ -7751,14 +7754,26 @@ window.KOMAT_PART_ART = [
    for a fresh reading (the same Refresh the floor has, fohsettings/guestsync) */
 (function () {
   const K = window.K, h = K.h, D = K.D;
-  const KITCHEN = ['mKQ8WXbk6bOBUvAY6ej8bI8k7GN2', 'zZzbNN4BnrZDqvGeudp9bIyLf8n1'], NAMES = ['kolio', 'studena'];
-  const mine = () => !!(K.me && K.mode === 'firebase' && (KITCHEN.includes(K.me.id) || NAMES.includes(String(K.me.name || '').trim().toLowerCase())));
+  /* on trial on Kolio's computer first; Studena joins once it has run there */
+  const KITCHEN = ['mKQ8WXbk6bOBUvAY6ej8bI8k7GN2'], NAMES = ['kolio'];
+  /* a safety catch: if the app was closed while the bubble was starting and did not get going, it stays off on that computer */
+  let tried = false, broken = false;
+  try { broken = localStorage.getItem('kresStarting') === '1'; } catch (e) { /* no storage */ }
+  const mine = () => !broken && !!(K.me && K.me.id && K.mode === 'firebase' && K.ui.auth !== 'wait' && (KITCHEN.includes(K.me.id) || NAMES.includes(String(K.me.name || '').trim().toLowerCase())));
   let day = '', stopDay = null, stopSync = null, open = false;
   function watch() {
     const d = K.day(0);
     if (day === d) return;
     day = d;
-    try { if (stopDay) stopDay(); stopDay = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.kres = (s && s.exists !== false && s.data && s.data()) || null; D.kresNo = false; K.refresh(); }, () => { D.kresNo = true; K.refresh(); }); } catch (e) { /* no database */ }
+    if (!tried) { tried = true; try { localStorage.setItem('kresStarting', '1'); } catch (e) { /* no storage */ } }
+    /* connect after this drawing of the page is done, never in the middle of it */
+    setTimeout(() => connect(d), 400);
+  }
+  /* the list came in and the page drew it: the safety catch is released */
+  const ok = () => { try { localStorage.removeItem('kresStarting'); } catch (e) { /* no storage */ } };
+  function connect(d) {
+    if (day !== d) return;
+    try { if (stopDay) stopDay(); stopDay = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.kres = (s && s.exists !== false && s.data && s.data()) || null; D.kresNo = false; K.refresh(); setTimeout(ok, 3000); }, () => { D.kresNo = true; K.refresh(); }); } catch (e) { /* no database */ }
     if (!stopSync) try { stopSync = K.db.doc('fohsettings/guestsync').onSnapshot((s) => { D.kresSync = (s && s.data && s.data()) || {}; K.refresh(); }, () => {}); } catch (e) { /* no database */ }
   }
   const mins = (t) => { const m = /^(\d{1,2})[:.](\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
