@@ -30,6 +30,11 @@
     /* who is coming: the guests worth a word before service */
     const brief = K.guestBrief ? K.guestBrief() : null;
     if (brief) w.append(brief);
+    /* the open bottles, the same button as on Stock: high up, so it is one tap from the first screen */
+    const open = K.openBottles(), due = open.filter((o) => o.due).length;
+    if (open.length || K.canWrite()) w.append(h('button', { type: 'button', class: 'st-open' + (due ? ' due' : ''), onclick: () => K.go('open') }, K.icon('clock'),
+      h('span', { class: 'to-txt' }, h('b', null, open.length ? open.length + (open.length === 1 ? ' bottle open' : ' bottles open') : 'No bottle is open'),
+        h('span', { class: due ? 'st-due' : 'muted' }, due ? due + ' to taste today' : open.length ? 'All fine' : 'Tap here when you open one for glasses')), K.icon('next')));
     const take = K.takeOn();
     if (take) {
       const all = K.takeList(), done = all.filter((x) => K.countedIn(x, take)).length;
@@ -67,14 +72,6 @@
           h('span', null, title(x)), h('b', null, left(K.stockOf(x.id)))))),
         low.length > 5 ? h('button', { type: 'button', class: 'to-more', onclick: () => { ui.stockF = 'low'; K.go('stock'); } }, 'See all ' + low.length + ' in Stock') : null));
     }
-
-    const open = K.openBottles(), due = open.filter((o) => o.due);
-    if (open.length) w.append(h('section', { class: 'to-card' },
-      h('div', { class: 'to-h' }, K.icon('clock'), h('h2', null, 'Open bottles'), h('button', { type: 'button', class: 'to-see', onclick: () => K.go('open') }, 'See all ' + open.length)),
-      due.length ? due.slice(0, 3).map((o) => h('div', { class: 'to-due' },
-        h('span', { class: 'to-txt' }, h('b', null, title(o.w)), h('span', null, 'Open ' + o.days + ' days · taste before pouring')),
-        h('button', { type: 'button', class: 'btn light', onclick: () => K.go('open') }, 'Taste')))
-        : h('p', { class: 'to-fine' }, K.icon('check'), open.length === 1 ? 'One bottle is open, and it is fine.' : open.length + ' bottles are open, all fine.')));
 
     const t = K.tasting();
     if (t.courses.length) w.append(h('button', { type: 'button', class: 'to-card to-link', onclick: () => { ui.foodTab = 'tasting'; K.go('food'); } }, K.icon('list'),
