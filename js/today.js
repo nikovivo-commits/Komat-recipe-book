@@ -597,8 +597,7 @@
    for a fresh reading (the same Refresh the floor has, fohsettings/guestsync) */
 (function () {
   const K = window.K, h = K.h, D = K.D;
-  /* on trial on Kolio's computer first; Studena joins once it has run there */
-  const KITCHEN = ['mKQ8WXbk6bOBUvAY6ej8bI8k7GN2'], NAMES = ['kolio'];
+  const KITCHEN = ['mKQ8WXbk6bOBUvAY6ej8bI8k7GN2', 'zZzbNN4BnrZDqvGeudp9bIyLf8n1'], NAMES = ['kolio', 'studena'];
   /* a safety catch: if the app was closed while the bubble was starting and did not get going, it stays off on that computer */
   let tried = false, broken = false;
   try { broken = localStorage.getItem('kresStarting') === '1'; } catch (e) { /* no storage */ }
