@@ -625,7 +625,10 @@
     if (busy()) return;
     const g = Object.assign({}, D.kresSync || {}, { ask: Date.now(), by: (K.me && K.me.name) || '', err: '' });
     D.kresSync = g; K.refresh(true);
-    K.db.doc('fohsettings/guestsync').update({ ask: g.ask, by: g.by, err: '' }).catch(() => K.toast('Could not ask for fresh reservations.', { tone: 'bad' }));
+    K.db.doc('fohsettings/guestsync').update({ ask: g.ask, by: g.by, err: '' }).catch((e) => {
+      D.kresSync = Object.assign({}, D.kresSync, { ask: 0, err: '' }); K.refresh(true);
+      K.toast(e && e.code === 'invalid_argument' ? 'Refresh is not allowed for this account yet: the new database rules still have to be published.' : 'Could not ask for fresh reservations. Check the connection.', { tone: 'bad' });
+    });
     setTimeout(() => K.refresh(true), 95000);
   }
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -639,7 +642,8 @@
     const covers = list.reduce((a, r) => a + (+r.p || 0), 0);
     const diet = (r) => /allerg|алерг|celiac|целиак|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен|nut|ядк|ореh|fish|риба|shellfish|ракообр/i.test([r.nt, r.in, r.tg].join(' '));
     const note = (r) => [r.o, r.nt, r.in].filter(Boolean).join(' · ');
-        const status = busy() ? 'Asking the restaurant computer…' : g.err ? 'Last refresh failed' : g.done ? 'Updated ' + clock(g.done) : doc && doc.updated ? 'As of ' + clock(doc.updated) : '';
+        const off = g.station && Date.now() - g.station > 12 * 60000;
+    const status = off ? 'The restaurant computer is off (last seen ' + clock(g.station) + '), so Refresh cannot work' : busy() ? 'Asking the restaurant computer…' : g.err ? 'Last refresh failed' : g.done ? 'Updated ' + clock(g.done) : doc && doc.updated ? 'As of ' + clock(doc.updated) : '';
     const panel = open ? h('section', { class: 'kres', 'aria-label': 'Reservations tonight' },
       h('div', { class: 'kres-h' },
         h('b', null, 'Reservations tonight'),
