@@ -1192,5 +1192,5 @@ body { padding-top: env(safe-area-inset-top, 0px); }
 .op-ref.spin svg { animation: op-spin 1.2s linear infinite; }
 @keyframes op-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .op-ref.spin svg { animation: none; } }
-.op-ref-line { margin: 6px 2px 0; font-size: .8rem; color: var(--muted); text-align: right; }
+.op-ref-line { margin: 8px 2px 0; font-size: .9rem; color: var(--ink); opacity: .85; }
 .op-ref-line.bad { color: #FFB3B3; }

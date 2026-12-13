@@ -41,11 +41,14 @@
   };
   /* `small`: only the round button and, apart from it, the line (the Open bottles page puts them where it wants) */
   function salesBar(small) {
-    if (!K.canEdit()) return null;
+    /* waiters cannot ask, but on Open bottles they see how fresh the numbers are */
+    if (!K.canEdit()) return small && D.sold && D.sold.upto ? { btn: null, line: h('p', { class: 'op-ref-line', role: 'status' }, 'Sales read up to ' + when(D.sold.upto)) } : null;
     watchSales();
     const g = D.hypeSync;
     if (!g) return null;
-    const upto = D.sold && D.sold.upto ? 'Sales read up to ' + when(D.sold.upto) : 'The sales have not been read yet';
+    /* when Hype was last read for the sales, and how far the sales in it go */
+    const read = g.done && g.for && g.n && g.want !== 'stock' ? g.done : 0;
+    const upto = D.sold && D.sold.upto ? (read ? 'Refreshed from Hype ' + when(read) + ' · sales up to ' + when(D.sold.upto) : 'Sales read up to ' + when(D.sold.upto)) : 'The sales have not been read yet';
     const line = !g.station ? 'No restaurant computer is set up yet. Open the back office on it once.'
       : waiting(g) ? (busy(g) ? g.note || 'Asking the restaurant computer to read Hype… It takes a few minutes.' : 'The restaurant computer did not answer. Is it on, with Chrome and the back office open?')
         : g.err && !g.n && g.want !== 'stock' ? 'The last refresh failed: ' + g.err : upto;
