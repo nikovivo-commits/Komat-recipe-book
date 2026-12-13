@@ -261,8 +261,17 @@
   const said = (e) => (e && e.said ? e.message : e && e.code === 'invalid_argument' ? 'the database turned it away. Is this a manager’s account, and are the new database rules published?' : 'saving failed (' + ((e && e.message) || 'unknown') + ').');
 
   /* ---------- the restaurant computer's side ---------- */
+  /* one Refresh is tried twice at most: once, and once more if that failed quickly. The count is kept by the
+     browser, so every back office tab on the restaurant computer shares it. */
+  const TRIES = 2;
+  const triesOf = (id) => { const t = K.store.get('hypeTries', null); return t && t.id === id ? t.n || 0 : 0; };
   function finish(id, res, err, diag) {
     clearTimeout(giveUp); working = 0;
+    if (err && !(res.n || res.stockN) && triesOf(id) === 1 && Date.now() - id < 150000) {
+      putSync({ note: 'The first try failed. Trying once more…' }, true);
+      setTimeout(station, 3000);
+      return Promise.resolve();
+    }
     /* The first answer to a request stands. More than one page may answer the same request: two browsers set up
        as the restaurant computer (the one in the restaurant, and one where the reading of Hype is being tried
        out), or a tab that cannot reach the extension. A later failure says nothing new and would wipe the first
@@ -303,9 +312,10 @@
     const g = D.hypeSync;
     if (!g.station || Date.now() - g.station > 9 * 60000) putSync({ station: Date.now() }, true);
     /* a request left open long ago (the computer was off) is not answered hours later */
-    if (waiting(g) && g.ask !== working && Math.abs(Date.now() - g.ask) < 15 * 60000) {
+    if (waiting(g) && g.ask !== working && Math.abs(Date.now() - g.ask) < 15 * 60000 && triesOf(g.ask) < TRIES) {
       working = g.ask;
-      putSync({ seen: g.ask, station: Date.now(), note: '' }, true);
+      K.store.set('hypeTries', { id: g.ask, n: triesOf(g.ask) + 1 });
+      putSync({ seen: g.ask, station: Date.now(), note: triesOf(g.ask) > 1 ? 'The first try failed. Trying once more…' : '' }, true);
       window.postMessage({ type: 'komat-hype-fetch', id: g.ask, want: { sales: g.want !== 'stock' ? { from: g.from, to: g.to } : null, stock: g.want !== 'sales' } }, location.origin);
       giveUp = setTimeout(() => finish(g.ask, {}, 'The Hype tab did not answer in time.'), WAIT - 45000);
     }

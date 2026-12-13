@@ -504,22 +504,32 @@
     const g = D.guestSync; if (!g) return '';
     if (!g.station) return 'No restaurant computer is set up yet.';
     if (g.ask && g.ask > (g.done || 0)) return Date.now() - g.ask < 90000 ? 'Asking the restaurant computer…'
+      : g.again === g.ask && Date.now() - g.ask < 200000 ? 'The first try failed. Trying once more…'
       : g.saving && g.saving >= g.ask ? 'The restaurant computer read the page and is still saving. Give it a few minutes.'
         : Date.now() - (g.station || 0) > 12 * 60000 ? 'The restaurant computer is not listening: it last checked in at ' + clock(g.station) + '. Open this app on it, signed in, and keep the tab open.'
           : 'The restaurant computer is on but did not answer. Reload the Komat tab on it.';
     if (g.err) return 'The last refresh failed: ' + g.err;
     return g.done ? 'Refreshed at ' + clock(g.done) + ' · ' + (g.n || 0) + ' reservations read' : 'The restaurant computer is ready.';
   }
+  /* one Refresh is tried twice at most on the restaurant computer: once, and once more if that failed. The
+     count is kept by the browser, so every tab of this book on that computer shares it. */
+  const TRIES = 2;
+  const triesOf = (id) => { const t = K.store.get('fohTries', null); return t && t.id === id ? t.n || 0 : 0; };
   const refreshBtn = (cls) => h('button', { type: 'button', class: cls || 'btn', disabled: D.guestSync && D.guestSync.ask > (D.guestSync.done || 0) && Date.now() - D.guestSync.ask < 90000 ? '' : null, onclick: K.askGuests }, K.icon('refresh'), 'Refresh');
   /* the restaurant computer's side */
-  const finish = (id, n, err, diag) => { clearTimeout(giveUp); working = 0; return putSync({ done: Date.now(), for: id, n: n, err: err || '', diag: (diag || []).slice(0, 14).map((x) => String(x).slice(0, 400)), station: Date.now() }); };
+  const finish = (id, n, err, diag) => { clearTimeout(giveUp); working = 0;
+    if (err && triesOf(id) === 1 && Date.now() - id < 4 * 60000) { setTimeout(station, 3000); return Promise.resolve(); }
+    return putSync({ done: Date.now(), for: id, n: n, err: err || '', diag: (diag || []).slice(0, 14).map((x) => String(x).slice(0, 400)), station: Date.now() }); };
   function station() {
     if (!isStation() || !K.canEdit() || !D.guestSync) return;
     const g = D.guestSync;
     if (!beatT) beatT = setInterval(() => { if (isStation()) { if (Date.now() - ((D.guestSync || {}).station || 0) > 9 * 60000) putSync({ station: Date.now() }); station(); } }, 60000);
     if (!g.station || Date.now() - g.station > 9 * 60000) putSync({ station: Date.now() });
-    if (g.ask && g.ask > (g.done || 0) && g.ask !== working && Date.now() - g.ask < 10 * 60000) {
+    if (g.ask && g.ask > (g.done || 0) && g.ask !== working && Date.now() - g.ask < 10 * 60000 && triesOf(g.ask) < TRIES) {
       working = g.ask;
+      const nth = triesOf(g.ask) + 1;
+      K.store.set('fohTries', { id: g.ask, n: nth });
+      if (nth > 1) putSync({ again: g.ask });
       window.postMessage({ type: 'komat-fetch', id: g.ask }, location.origin);
       giveUp = setTimeout(() => finish(g.ask, 0, extSeen ? 'The reservation tool tab did not answer in time.' : 'The Komat station extension is not on in this browser.'), 75000);
     }
