@@ -128,7 +128,7 @@
     const perDay = a.total / a.days, perDayB = cmp ? cmp.total / cmp.days : 0;
     body.append(inShort(P, a, cmp));
     body.append(h('div', { class: 'o-tiles' },
-      C.tile('Takings', K.eur(a.total), cmp && cmp.days === a.days ? C.versus(a.total, cmp.total, 'on ' + P.before) : null, K.eur(K.net(a.total)) + ' without VAT'),
+      C.tile('Takings, without VAT', K.eur(K.net(a.total)), cmp && cmp.days === a.days ? C.versus(a.total, cmp.total, 'on ' + P.before) : null, K.eur(a.total) + ' with VAT'),
       C.tile('An average day', K.eur(perDay), cmp ? C.versus(perDay, perDayB, 'on ' + P.before) : null),
       C.tile('Bills', K.num(a.bills), cmp ? C.versus(a.bills / a.days, cmp.bills / cmp.days, 'a day') : null, a.zb ? '+ ' + K.num(a.zb) + ' with nothing to pay' : ''),
       C.tile('Average bill', K.eur(a.avg), cmp ? C.versus(a.avg, cmp.avg, 'on ' + P.before) : null)));

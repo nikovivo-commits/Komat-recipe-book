@@ -23,7 +23,7 @@
 
   /* counted on paper first, typed in later */
   function paper(take) {
-    return h('p', { class: 'hint ct-paper' }, take.asof ? 'The numbers stand as counted ' + when(take.asof) + '.', ' ' : 'Counted on paper earlier and typed in later? ',
+    return h('p', { class: 'hint ct-paper' }, take.asof ? ['The numbers stand as counted ' + when(take.asof) + '.', ' '] : 'Counted on paper earlier and typed in later? ',
       h('button', { type: 'button', class: 'linkish', onclick: () => { ui.sheet = { type: 'takeat' }; K.render(); } }, take.asof ? 'Change the time' : 'Set the time of the count'));
   }
   /* ---------- before the count ---------- */
