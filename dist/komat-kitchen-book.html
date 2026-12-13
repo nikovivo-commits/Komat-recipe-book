@@ -2565,6 +2565,36 @@ body.viewer .mrow, body.viewer .todo, body.viewer .jobs, body.viewer .mrow-wrap 
 .wb-sup-name .block-title::after { content: " ›"; opacity: .7; font-weight: 600; }
 .wb-went { opacity: .95; }
 
+/* reservations on Today, the kitchen computers only: a floating bubble in the corner, the list opens above it */
+.kres-dock { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; gap: 8px; }
+.kres-bub { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px 0 14px; border-radius: 26px; border: 0; cursor: pointer; background: var(--steel, #23262b); color: var(--on-steel, #fff); box-shadow: 0 6px 20px rgba(0,0,0,.28); font: inherit; }
+.kres-bub svg { width: 20px; height: 20px; }
+.kres-bub b { font-size: 1.15rem; }
+.kres-bub span { font-size: .8rem; opacity: .75; }
+.kres-bub.on { background: var(--apron, #c0392b); color: var(--apron-ink, #fff); }
+.kres-bref { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; padding: 0; background: var(--steel, #23262b); color: var(--on-steel, #fff); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.kres-bref svg, .kres-ref svg { width: 17px; height: 17px; }
+.kres-bref.spin svg, .kres-ref.spin svg { animation: kres-spin 1s linear infinite; }
+@keyframes kres-spin { to { transform: rotate(360deg); } }
+.kres { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow-y: auto; display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(0,0,0,.3); font-size: .88rem; }
+.kres-h { display: flex; align-items: center; gap: 8px; position: sticky; top: -12px; background: inherit; padding-block: 2px; }
+.kres-h b { font-size: .95rem; }
+.kres-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--line); }
+.kres-tabs button { border: 0; background: transparent; color: inherit; font: inherit; font-size: .82rem; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.kres-tabs button[aria-pressed="true"] { background: var(--surface); opacity: 1; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.kres-n { margin-right: auto; opacity: .7; }
+.kres-ref { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; padding: 0; }
+.kres-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.kres-list li { display: grid; grid-template-columns: 3.1em 1.6em minmax(0, 1fr); gap: 6px; align-items: baseline; }
+.kres-list li.diet .kres-nm { color: var(--apron, #c0392b); }
+.kres-t { font-weight: 600; }
+.kres-p { opacity: .7; text-align: right; }
+.kres-nm { min-width: 0; overflow-wrap: anywhere; }
+.kres-nm i { font-style: normal; opacity: .6; }
+.kres-nm small { display: block; opacity: .7; font-size: .78rem; }
+.kres-fine { margin: 0; opacity: .65; font-size: .78rem; }
+@media (prefers-reduced-motion: reduce) { .kres-bref.spin svg, .kres-ref.spin svg { animation: none; } }
+
 </style>
 <div id="app"></div>
 <script>window.K = { BUILD: 'artifact' };</script>
@@ -3907,6 +3937,8 @@ window.KOMAT_PART_ART = [
     down: '<path d="M6 9l6 6 6-6"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    guests: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     print: '<path d="M7 9V3.5h10V9"/><path d="M7 17.5H5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v6.5H7z"/>',
     timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5M12 2.5V6"/>',
@@ -5532,7 +5564,7 @@ window.KOMAT_PART_ART = [
     const seen = K.store.get('seenDay', ''), today = K.day(0);
     if (seen === today) return;
     K.store.set('seenDay', today);
-    if (!seen || reduced()) return;
+    return; /* the head chef asked for the paper-in-the-bin film to go: a new day simply starts */
     const back = h('div', { class: 'fresh-moment binning', role: 'status', onclick: () => end() });
     document.body.append(back);
     let ended = false;
@@ -5542,7 +5574,7 @@ window.KOMAT_PART_ART = [
 
   /* closing: today's sheet goes in the bin */
   K.tossSheet = function (then, day) {
-    if (reduced()) { if (then) then(); return; }
+    if (true) { if (then) then(); return; } /* no paper-in-the-bin film any more */
     const back = h('div', { class: 'toss-moment binning', role: 'status' });
     document.body.append(back);
     binScene(back, (K.sheetDate ? K.sheetDate(day || K.day(0)) + ': ' : '') + 'today’s sheet goes in the bin', () => { back.classList.add('out'); later(() => back.remove(), 400); if (then) then(); });
@@ -7402,6 +7434,10 @@ window.KOMAT_PART_ART = [
       tabBtn('today', 'check', 'Today', (todoN ? todoN + ' to do' : 'All done') + ' · ' + ready + '/' + items.length + ' ready', todoN > 0),
       tabBtn('tmr', 'note', 'Tomorrow', nTmr ? nTmr + ' to make' + (nNotes ? ' · ' + nNotes + (nNotes === 1 ? ' note' : ' notes') : '') : 'Write the prep list')));
     if (feat) w.append(h('div', { class: 'tt-today' }, tonightCard(feat)));
+    /* the reservations bubble (kitchen computers only); it can never stop the page from drawing */
+    let kres = null;
+    try { kres = K.kitchenRes ? K.kitchenRes() : null; } catch (e) { kres = null; }
+    if (kres) w.append(kres);
     const grid = h('div', { class: 'today-grid' });
     w.append(grid);
     const left = h('div', { class: 'today-main' });
@@ -7713,6 +7749,91 @@ window.KOMAT_PART_ART = [
     });
     w.append(h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: () => { L.secs.push({ title: 'New section', groups: [] }); K.render(); } }, K.icon('plus'), 'Section')));
     return { top: top, body: w, tabs: false, bar: h('button', { class: 'btn primary wide', type: 'button', onclick: saveList }, K.icon('check'), 'Save list') };
+  };
+})();
+
+/* Reservations on Today, only on the two kitchen computers (signed in as Kolio and Studena): tonight's list as the
+   floor brings it in (guestdays/<date>), small, in the corner, with an arrow that asks the restaurant computer
+   for a fresh reading (the same Refresh the floor has, fohsettings/guestsync) */
+(function () {
+  const K = window.K, h = K.h, D = K.D;
+  const KITCHEN = ['mKQ8WXbk6bOBUvAY6ej8bI8k7GN2', 'zZzbNN4BnrZDqvGeudp9bIyLf8n1'], NAMES = ['kolio', 'studena'];
+  /* a safety catch: if the app was closed while the bubble was starting and did not get going, it stays off on that computer */
+  let tried = false, broken = false;
+  /* only for a few minutes: a computer that was simply closed too early gets the bubble back on its own */
+  try { const t = +localStorage.getItem('kresStarting') || 0; broken = t > 1 && Date.now() - t < 5 * 60000; } catch (e) { /* no storage */ }
+  const mine = () => !broken && !!(K.me && K.me.id && K.mode === 'firebase' && K.ui.auth !== 'wait' && (KITCHEN.includes(K.me.id) || NAMES.includes(String(K.me.name || '').trim().toLowerCase())));
+  let day = '', stopDay = null, stopTmr = null, stopSync = null, open = false, which = 'tonight';
+  function watch() {
+    const d = K.day(0);
+    if (day === d) return;
+    day = d;
+    if (!tried) { tried = true; try { localStorage.setItem('kresStarting', String(Date.now())); } catch (e) { /* no storage */ } }
+    /* connect after this drawing of the page is done, never in the middle of it */
+    setTimeout(() => connect(d), 400);
+  }
+  /* the list came in and the page drew it: the safety catch is released */
+  const ok = () => { try { localStorage.removeItem('kresStarting'); } catch (e) { /* no storage */ } };
+  function connect(d) {
+    if (day !== d) return;
+    try { if (stopDay) stopDay(); stopDay = K.db.doc('guestdays/' + d).onSnapshot((s) => { D.kres = (s && s.exists !== false && s.data && s.data()) || null; D.kresNo = false; K.refresh(); setTimeout(ok, 3000); }, () => { D.kresNo = true; K.refresh(); }); } catch (e) { /* no database */ }
+    try { if (stopTmr) stopTmr(); stopTmr = K.db.doc('guestdays/' + K.day(1)).onSnapshot((s) => { D.kresTmr = (s && s.exists !== false && s.data && s.data()) || null; K.refresh(); }, () => {}); } catch (e) { /* no database */ }
+    if (!stopSync) try { stopSync = K.db.doc('fohsettings/guestsync').onSnapshot((s) => { D.kresSync = (s && s.data && s.data()) || {}; K.refresh(); }, () => {}); } catch (e) { /* no database */ }
+  }
+  const mins = (t) => { const m = /^(\d{1,2})[:.](\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const busy = () => { const g = D.kresSync || {}; return g.ask && g.ask > (g.done || 0) && Date.now() - g.ask < 90000; };
+  function ask() {
+    if (busy()) return;
+    const g = Object.assign({}, D.kresSync || {}, { ask: Date.now(), by: (K.me && K.me.name) || '', err: '' });
+    D.kresSync = g; K.refresh(true);
+    /* through the board the kitchen can write; the restaurant computer passes it on (floor/js/guests.js) */
+    K.db.doc('boards/kresask').set({ ask: g.ask, by: g.by }).catch(() => {
+      D.kresSync = Object.assign({}, D.kresSync, { ask: 0, err: '' }); K.refresh(true);
+      K.toast('Could not ask for fresh reservations. Check the connection.', { tone: 'bad' });
+    });
+    setTimeout(() => K.refresh(true), 95000);
+  }
+  const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  K.kitchenRes = function () {
+    if (!mine()) return null;
+    watch();
+    const doc = D.kres && D.kres.date === K.day(0) ? D.kres : null, g = D.kresSync || {};
+    const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
+    const list = (doc ? doc.list || [] : []).slice().sort((a, b) => String(a.t || '99').localeCompare(String(b.t || '99')));
+    const ahead = list.filter((r) => { const m = mins(r.t); return m == null || m > at - 120; });
+    const covers = list.reduce((a, r) => a + (+r.p || 0), 0);
+    const diet = (r) => /allerg|алерг|celiac|целиак|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен|nut|ядк|ореh|fish|риба|shellfish|ракообр/i.test([r.nt, r.in, r.tg].join(' '));
+    const note = (r) => [r.o, r.nt, r.in].filter(Boolean).join(' · ');
+    const off = g.station && Date.now() - g.station > 12 * 60000;
+    const status = off ? 'The restaurant computer is off (last seen ' + clock(g.station) + '), so Refresh cannot work' : busy() ? 'Asking the restaurant computer…'
+      : (doc && doc.updated ? 'Updated ' + clock(doc.updated) : '') + (g.err && g.done && (!doc || g.done > (doc.updated || 0)) ? (doc && doc.updated ? ' · ' : '') + 'the last try failed: ' + g.err : '');
+    /* tomorrow: the whole list, nobody has come yet */
+    const tdoc = D.kresTmr && D.kresTmr.date === K.day(1) ? D.kresTmr : null;
+    const tlist = (tdoc ? tdoc.list || [] : []).slice().sort((a, b) => String(a.t || '99').localeCompare(String(b.t || '99')));
+    const tmr = which === 'tomorrow';
+    const showDoc = tmr ? tdoc : doc, showList = tmr ? tlist : ahead, showN = tmr ? tlist.length : list.length, showPax = (tmr ? tlist : list).reduce((a, r) => a + (+r.p || 0), 0);
+    const tabs = h('div', { class: 'kres-tabs', role: 'group' },
+      [['tonight', 'Tonight'], ['tomorrow', 'Tomorrow']].map((x) => h('button', { type: 'button', 'aria-pressed': which === x[0] ? 'true' : 'false', onclick: () => { which = x[0]; K.render(); } }, x[1])));
+    const panel = open ? h('section', { class: 'kres', 'aria-label': 'Reservations' },
+      h('div', { class: 'kres-h' },
+        tabs,
+        h('span', { class: 'kres-n mono' }, showDoc ? showN + ' · ' + showPax + ' pax' : '–'),
+        h('button', { type: 'button', class: 'kres-ref' + (busy() ? ' spin' : ''), 'aria-label': 'Refresh reservations', title: 'Refresh reservations', disabled: busy() ? '' : null, onclick: ask }, K.icon('refresh')),
+        h('button', { type: 'button', class: 'kres-ref', 'aria-label': 'Close', onclick: () => { open = false; K.render(); } }, K.icon('close'))),
+      D.kresNo ? h('p', { class: 'kres-fine' }, 'This account cannot read the reservations.')
+        : !showDoc ? h('p', { class: 'kres-fine' }, tmr ? 'No list for tomorrow yet. Tap the arrow to bring it in.' : 'No list for tonight yet. Tap the arrow to bring it in.')
+          : !showList.length ? h('p', { class: 'kres-fine' }, tmr ? 'No reservations tomorrow yet.' : list.length ? 'Everyone booked tonight is in.' : 'No reservations tonight.')
+            : h('ul', { class: 'kres-list' }, showList.map((r) => h('li', { class: diet(r) ? 'diet' : null },
+              h('span', { class: 'kres-t mono' }, r.t || '–'),
+              h('span', { class: 'kres-p mono' }, r.p ? String(r.p) : ''),
+              h('span', { class: 'kres-nm' }, r.name || 'Guest', r.tb ? h('i', null, ' · T' + r.tb) : null, note(r) ? h('small', null, note(r)) : null)))),
+      status ? h('p', { class: 'kres-fine' }, status) : null) : null;
+    const pax = ahead.reduce((a, r) => a + (+r.p || 0), 0);
+    const bubble = h('div', { class: 'kres-dock' },
+      h('button', { type: 'button', class: 'kres-bub' + (open ? ' on' : ''), 'aria-expanded': open ? 'true' : 'false', 'aria-label': 'Reservations tonight', onclick: () => { open = !open; K.render(); } },
+        K.icon('guests'), h('b', { class: 'mono' }, doc ? String(pax) : '–'), h('span', null, 'pax')),
+      h('button', { type: 'button', class: 'kres-bref' + (busy() ? ' spin' : ''), 'aria-label': 'Refresh reservations', title: 'Refresh reservations', disabled: busy() ? '' : null, onclick: ask }, K.icon('refresh')));
+    return h('div', { class: 'kres-wrap' }, panel, bubble);
   };
 })();
 

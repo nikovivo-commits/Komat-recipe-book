@@ -496,6 +496,16 @@
     if (syncOn || !K.db) return; syncOn = true;
     try { syncRef().onSnapshot((s) => { D.guestSync = (s.exists !== false && s.data && s.data()) || {}; K.refresh(); station(); }, () => { D.guestSync = {}; }); } catch (e) { syncOn = false; }
   }
+  /* the kitchen computers ask through boards/kresask (cooks can write there): the restaurant computer passes the
+     request on as its own, so the kitchen's arrow works like Refresh on the floor */
+  let kitchenOn = false;
+  function watchKitchen() {
+    if (kitchenOn || !K.db || !isStation()) return; kitchenOn = true;
+    try { K.db.doc('boards/kresask').onSnapshot((s) => {
+      const k = (s && s.exists !== false && s.data && s.data()) || {}, g = D.guestSync || {};
+      if (k.ask && k.ask > (g.ask || 0) && Date.now() - k.ask < 10 * 60000 && K.canEdit()) putSync({ ask: k.ask, by: String(k.by || 'Kitchen').slice(0, 40), err: '' });
+    }, () => {}); } catch (e) { kitchenOn = false; }
+  }
   const putSync = (patch) => { const d = Object.assign({}, D.guestSync || {}, patch); D.guestSync = d; K.refresh(true); return syncRef().set(d).catch(K.writeFailed); };
   K.askGuests = function () { putSync({ ask: Date.now(), by: (K.me && K.me.name) || '', err: '' }); setTimeout(() => K.refresh(true), 95000); };
   const clock = (ms) => new Date(ms).toLocaleTimeString(K.locale || 'en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -522,6 +532,7 @@
     return putSync({ done: Date.now(), for: id, n: n, err: err || '', diag: (diag || []).slice(0, 14).map((x) => String(x).slice(0, 400)), station: Date.now() }); };
   function station() {
     if (!isStation() || !K.canEdit() || !D.guestSync) return;
+    watchKitchen();
     const g = D.guestSync;
     if (!beatT) beatT = setInterval(() => { if (isStation()) { if (Date.now() - ((D.guestSync || {}).station || 0) > 9 * 60000) putSync({ station: Date.now() }); station(); } }, 60000);
     if (!g.station || Date.now() - g.station > 9 * 60000) putSync({ station: Date.now() });

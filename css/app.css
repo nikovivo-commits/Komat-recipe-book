@@ -2557,3 +2557,33 @@ body.viewer .mrow, body.viewer .todo, body.viewer .jobs, body.viewer .mrow-wrap 
 .wb-sup-name:focus-visible { outline: 2px solid var(--on-steel, #fff); outline-offset: 3px; }
 .wb-sup-name .block-title::after { content: " ›"; opacity: .7; font-weight: 600; }
 .wb-went { opacity: .95; }
+
+/* reservations on Today, the kitchen computers only: a floating bubble in the corner, the list opens above it */
+.kres-dock { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; gap: 8px; }
+.kres-bub { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px 0 14px; border-radius: 26px; border: 0; cursor: pointer; background: var(--steel, #23262b); color: var(--on-steel, #fff); box-shadow: 0 6px 20px rgba(0,0,0,.28); font: inherit; }
+.kres-bub svg { width: 20px; height: 20px; }
+.kres-bub b { font-size: 1.15rem; }
+.kres-bub span { font-size: .8rem; opacity: .75; }
+.kres-bub.on { background: var(--apron, #c0392b); color: var(--apron-ink, #fff); }
+.kres-bref { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; padding: 0; background: var(--steel, #23262b); color: var(--on-steel, #fff); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.kres-bref svg, .kres-ref svg { width: 17px; height: 17px; }
+.kres-bref.spin svg, .kres-ref.spin svg { animation: kres-spin 1s linear infinite; }
+@keyframes kres-spin { to { transform: rotate(360deg); } }
+.kres { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow-y: auto; display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(0,0,0,.3); font-size: .88rem; }
+.kres-h { display: flex; align-items: center; gap: 8px; position: sticky; top: -12px; background: inherit; padding-block: 2px; }
+.kres-h b { font-size: .95rem; }
+.kres-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--line); }
+.kres-tabs button { border: 0; background: transparent; color: inherit; font: inherit; font-size: .82rem; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.kres-tabs button[aria-pressed="true"] { background: var(--surface); opacity: 1; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.kres-n { margin-right: auto; opacity: .7; }
+.kres-ref { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; padding: 0; }
+.kres-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.kres-list li { display: grid; grid-template-columns: 3.1em 1.6em minmax(0, 1fr); gap: 6px; align-items: baseline; }
+.kres-list li.diet .kres-nm { color: var(--apron, #c0392b); }
+.kres-t { font-weight: 600; }
+.kres-p { opacity: .7; text-align: right; }
+.kres-nm { min-width: 0; overflow-wrap: anywhere; }
+.kres-nm i { font-style: normal; opacity: .6; }
+.kres-nm small { display: block; opacity: .7; font-size: .78rem; }
+.kres-fine { margin: 0; opacity: .65; font-size: .78rem; }
+@media (prefers-reduced-motion: reduce) { .kres-bref.spin svg, .kres-ref.spin svg { animation: none; } }
