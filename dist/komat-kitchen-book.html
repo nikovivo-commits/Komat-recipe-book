@@ -7782,9 +7782,10 @@ window.KOMAT_PART_ART = [
     if (busy()) return;
     const g = Object.assign({}, D.kresSync || {}, { ask: Date.now(), by: (K.me && K.me.name) || '', err: '' });
     D.kresSync = g; K.refresh(true);
-    K.db.doc('fohsettings/guestsync').update({ ask: g.ask, by: g.by, err: '' }).catch((e) => {
+    /* through the board the kitchen can write; the restaurant computer passes it on (floor/js/guests.js) */
+    K.db.doc('boards/kresask').set({ ask: g.ask, by: g.by }).catch(() => {
       D.kresSync = Object.assign({}, D.kresSync, { ask: 0, err: '' }); K.refresh(true);
-      K.toast(e && e.code === 'invalid_argument' ? 'Refresh is not allowed for this account yet: the new database rules still have to be published.' : 'Could not ask for fresh reservations. Check the connection.', { tone: 'bad' });
+      K.toast('Could not ask for fresh reservations. Check the connection.', { tone: 'bad' });
     });
     setTimeout(() => K.refresh(true), 95000);
   }
