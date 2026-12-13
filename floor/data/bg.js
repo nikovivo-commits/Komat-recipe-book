@@ -2678,4 +2678,8 @@ window.KOMAT_BG = {"s":{"Dishes":"Ястия",
 ["The count now stands at {0}",
 "Броенето вече важи към {0}",1],
 ["{0} numbers moved",
-"{0} числа преместени"]]};
+"{0} числа преместени"],
+["Refreshed from Hype {0}",
+"Обновено от Hype {0}",1],
+["sales up to {0}",
+"продажби до {0}",1]]};
