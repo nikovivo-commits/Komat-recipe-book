@@ -7800,7 +7800,8 @@ window.KOMAT_PART_ART = [
     const diet = (r) => /allerg|алерг|celiac|целиак|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен|nut|ядк|ореh|fish|риба|shellfish|ракообр/i.test([r.nt, r.in, r.tg].join(' '));
     const note = (r) => [r.o, r.nt, r.in].filter(Boolean).join(' · ');
         const off = g.station && Date.now() - g.station > 12 * 60000;
-    const status = off ? 'The restaurant computer is off (last seen ' + clock(g.station) + '), so Refresh cannot work' : busy() ? 'Asking the restaurant computer…' : g.err ? 'Last refresh failed' : g.done ? 'Updated ' + clock(g.done) : doc && doc.updated ? 'As of ' + clock(doc.updated) : '';
+    const status = off ? 'The restaurant computer is off (last seen ' + clock(g.station) + '), so Refresh cannot work' : busy() ? 'Asking the restaurant computer…'
+      : (doc && doc.updated ? 'Updated ' + clock(doc.updated) : '') + (g.err && g.done && (!doc || g.done > (doc.updated || 0)) ? (doc && doc.updated ? ' · ' : '') + 'the last try failed: ' + g.err : '');
     const panel = open ? h('section', { class: 'kres', 'aria-label': 'Reservations tonight' },
       h('div', { class: 'kres-h' },
         h('b', null, 'Reservations tonight'),
