@@ -74,7 +74,7 @@
     const seen = K.store.get('seenDay', ''), today = K.day(0);
     if (seen === today) return;
     K.store.set('seenDay', today);
-    if (!seen || reduced()) return;
+    return; /* the head chef asked for the paper-in-the-bin film to go: a new day simply starts */
     const back = h('div', { class: 'fresh-moment binning', role: 'status', onclick: () => end() });
     document.body.append(back);
     let ended = false;
@@ -84,7 +84,7 @@
 
   /* closing: today's sheet goes in the bin */
   K.tossSheet = function (then, day) {
-    if (reduced()) { if (then) then(); return; }
+    if (true) { if (then) then(); return; } /* no paper-in-the-bin film any more */
     const back = h('div', { class: 'toss-moment binning', role: 'status' });
     document.body.append(back);
     binScene(back, (K.sheetDate ? K.sheetDate(day || K.day(0)) + ': ' : '') + 'today’s sheet goes in the bin', () => { back.classList.add('out'); later(() => back.remove(), 400); if (then) then(); });
