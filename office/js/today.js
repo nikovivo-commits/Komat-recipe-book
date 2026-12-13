@@ -68,7 +68,7 @@
   function report(d) {
     const k = K.kindsOfDay(d), usual = K.usual(d.day), lines = [];
     lines.push('Komat · ' + longDate(d.day));
-    lines.push('Takings: ' + K.eur(d.total) + ' (' + K.eur(K.net(d.total)) + ' without VAT)' + (usual ? ' · a usual ' + K.prettyDate(d.day, { weekday: 'long' }) + ' is ' + K.eur(usual) : ''));
+    lines.push('Takings without VAT: ' + K.eur(K.net(d.total)) + ' (' + K.eur(d.total) + ' with VAT)' + (usual ? ' · a usual ' + K.prettyDate(d.day, { weekday: 'long' }) + ' is ' + K.eur(K.net(usual)) : ''));
     lines.push('Bills: ' + d.bills + ' · average ' + K.eur(d.bills ? d.total / d.bills : 0));
     if (d.x.bf && d.x.bf.qty > 0) lines.push('Hotel breakfast: ' + K.things(d.x.bf.qty) + ' on ' + d.x.bf.bills + (d.x.bf.bills === 1 ? ' bill' : ' bills') + (d.x.bf.cost ? ' · cost ' + K.eur(d.x.bf.cost, 2) : ''));
     if (d.total > 0) lines.push('Food ' + K.eur(k.food) + ' (' + K.pct((k.food / d.total) * 100, 0) + ') · Drinks ' + K.eur(k.drink) + ' (' + K.pct((k.drink / d.total) * 100, 0) + ')' + (k.other > 0.5 ? ' · Other ' + K.eur(k.other) : ''));
@@ -114,10 +114,11 @@
     const usual = K.usual(ds), k = K.kindsOfDay(d), avg = d.bills ? d.total / d.bills : 0;
     const wd = K.prettyDate(ds, { weekday: 'long' });
     body.append(h('section', { class: 'o-hero' },
-      h('span', { class: 'o-tile-l' }, 'Takings'),
-      h('b', { class: 'o-hero-v' }, K.eur(d.total)),
-      C.delta(C.versus(d.total, usual, 'on a usual ' + wd + ' (' + K.eur(usual) + ')')) || h('span', { class: 'o-delta' }, 'Not enough ' + wd + 's yet to compare with'),
-      h('span', { class: 'o-hero-n' }, K.eur(K.net(d.total)) + ' without VAT')));
+      /* the big number is the one without VAT: it is the one the bonuses are worked out on */
+      h('span', { class: 'o-tile-l' }, 'Takings, without VAT'),
+      h('b', { class: 'o-hero-v' }, K.eur(K.net(d.total))),
+      C.delta(C.versus(d.total, usual, 'on a usual ' + wd + ' (' + K.eur(K.net(usual)) + ')')) || h('span', { class: 'o-delta' }, 'Not enough ' + wd + 's yet to compare with'),
+      h('span', { class: 'o-hero-n' }, K.eur(d.total) + ' with VAT')));
     const best = d.x.hours.indexOf(Math.max.apply(null, d.x.hours));
     body.append(h('div', { class: 'o-tiles' },
       C.tile('Bills', K.num(d.bills), null, d.x.zb ? '+ ' + K.num(d.x.zb) + ' with nothing to pay' : ''),
@@ -133,9 +134,9 @@
     /* who sold it */
     if (d.x.ops.length) {
       const ops = d.x.ops;
-      grid.append(C.card('t-ops', 'Waiters', 'What each one rang up', C.bars(ops.map((o) => ({ name: o[0], value: o[1], note: o[2] + (o[2] === 1 ? ' bill' : ' bills') + ' · average ' + K.eur(o[2] ? o[1] / o[2] : 0),
-        tip: [o[0], K.eur(o[1]) + ' · ' + K.pct(d.total ? (o[1] / d.total) * 100 : 0, 0) + ' of the day', o[2] + ' bills, average ' + K.eur(o[2] ? o[1] / o[2] : 0), 'Drinks ' + K.pct(o[1] ? (o[5] / o[1]) * 100 : 0, 0) + ' of their sales', o[6] ? o[6] + ' lines taken back' : ''].filter(Boolean) })), { fmt: K.eur }),
-        { head: ['Waiter', 'Takings', 'Bills', 'Average bill', 'Drinks', 'Taken back'], num: [1, 2, 3, 4, 5], rows: ops.map((o) => [o[0], K.eur(o[1]), String(o[2]), K.eur(o[2] ? o[1] / o[2] : 0), K.pct(o[1] ? (o[5] / o[1]) * 100 : 0, 0), String(o[6])]) }));
+      grid.append(C.card('t-ops', 'Waiters', 'What each one rang up, without VAT', C.bars(ops.map((o) => ({ name: o[0], value: K.net(o[1]), note: o[2] + (o[2] === 1 ? ' bill' : ' bills') + ' · average ' + K.eur(o[2] ? o[1] / o[2] : 0),
+        tip: [o[0], K.eur(K.net(o[1])) + ' without VAT · ' + K.pct(d.total ? (o[1] / d.total) * 100 : 0, 0) + ' of the day', o[2] + ' bills, average ' + K.eur(o[2] ? o[1] / o[2] : 0), 'Drinks ' + K.pct(o[1] ? (o[5] / o[1]) * 100 : 0, 0) + ' of their sales', o[6] ? o[6] + ' lines taken back' : ''].filter(Boolean) })), { fmt: K.eur }),
+        { head: ['Waiter', 'Takings, without VAT', 'Bills', 'Average bill', 'Drinks', 'Taken back'], num: [1, 2, 3, 4, 5], rows: ops.map((o) => [o[0], K.eur(K.net(o[1])), String(o[2]), K.eur(o[2] ? o[1] / o[2] : 0), K.pct(o[1] ? (o[5] / o[1]) * 100 : 0, 0), String(o[6])]) }));
     }
 
     /* the big tables: Hype's file has the bill, not the table, so the biggest bills stand in for them */
