@@ -61,7 +61,7 @@
     party: ['гости', 'брой', 'бройгости', 'души', 'хора', 'места', 'partysize', 'guests', 'people', 'covers', 'pax', 'size', 'persons', 'numberofguests'],
     table: ['маса', 'маси', 'table', 'tables', 'tablenumber', 'tablename'], area: ['зона', 'зала', 'area', 'room', 'section', 'zone'],
     status: ['статус', 'състояние', 'status', 'state'], note: ['бележка', 'бележки', 'коментар', 'коментари', 'забележка', 'забележки', 'guestnote', 'note', 'notes', 'comment', 'comments', 'request', 'specialrequest', 'specialrequests', 'message'],
-    internal: ['internalnote', 'staffnote', 'restaurantnote', 'internalnotes', 'privatenote'], tags: ['етикети', 'tags', 'tag', 'labels'], occasion: ['повод', 'occasion', 'event'],
+    seated: ['seatedat', 'seatedtime', 'seated', 'arrivedat', 'настанен', 'настанени'], internal: ['internalnote', 'staffnote', 'restaurantnote', 'internalnotes', 'privatenote'], tags: ['етикети', 'tags', 'tag', 'labels'], occasion: ['повод', 'occasion', 'event'],
   };
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9а-я]/g, '');
   const hash = (str) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
@@ -103,6 +103,7 @@
     const missing = []; if (at.date == null && at.when == null && at.time == null) missing.push('date'); if (at.name == null && at.first == null) missing.push('name');
     if (missing.length) return { list: [], missing: missing };
     const g = (r, k) => (at[k] == null ? '' : String(r[at[k]] || '').trim());
+    const seatedAt = (r) => { const x = g(r, 'seated'); return !!x && !/^(null|undefined|false|0|-)$/i.test(x); };
     const list = [], unknown = [];
     rows.slice(1).forEach((r) => {
       const name = short(g(r, 'name') || [g(r, 'first'), g(r, 'last')].filter(Boolean).join(' ')).slice(0, 80);
@@ -111,7 +112,8 @@
       const key = email || (digits.length >= 7 ? 'p' + digits : name ? 'n' + K.normName(name) : ''); if (!key) return;
       const t = timeOf(g(r, 'time') || g(r, 'when') || g(r, 'date')), tb = g(r, 'table').slice(0, 200);
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
-        s: statusOf(g(r, 'status'), unknown), sd: g(r, 'status') && statusOf(g(r, 'status'), []) === 'ok' ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
+        /* the reservation tool says a table is seated with the time it sat down (seated_at), its status is only a number */
+        s: seatedAt(r) ? 'ok' : statusOf(g(r, 'status'), unknown), sd: seatedAt(r) || (g(r, 'status') && statusOf(g(r, 'status'), []) === 'ok') ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
     return { list: list, missing: [], unknown: unknown.slice(0, 8) };
   };
