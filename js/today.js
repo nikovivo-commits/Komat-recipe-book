@@ -640,7 +640,9 @@
     const doc = D.kres && D.kres.date === K.day(0) ? D.kres : null, g = D.kresSync || {};
     const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
     const list = (doc ? doc.list || [] : []).slice().sort((a, b) => String(a.t || '99').localeCompare(String(b.t || '99')));
-    const ahead = list.filter((r) => { const m = mins(r.t); return m == null || m > at - 120; });
+    /* seated (настанени in the reservation tool) stay on the list, marked; the bubble counts who is still to come */
+    const ahead = list.filter((r) => { if (r.seated) return true; const m = mins(r.t); return m == null || m > at - 120; });
+    const coming = ahead.filter((r) => !r.seated);
     const covers = list.reduce((a, r) => a + (+r.p || 0), 0);
     const diet = (r) => /allerg|алерг|celiac|целиак|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен|nut|ядк|ореh|fish|риба|shellfish|ракообр/i.test([r.nt, r.in, r.tg].join(' '));
     const note = (r) => [r.o, r.nt, r.in].filter(Boolean).join(' · ');
@@ -663,12 +665,12 @@
       D.kresNo ? h('p', { class: 'kres-fine' }, 'This account cannot read the reservations.')
         : !showDoc ? h('p', { class: 'kres-fine' }, tmr ? 'No list for tomorrow yet. Tap the arrow to bring it in.' : 'No list for tonight yet. Tap the arrow to bring it in.')
           : !showList.length ? h('p', { class: 'kres-fine' }, tmr ? 'No reservations tomorrow yet.' : list.length ? 'Everyone booked tonight is in.' : 'No reservations tonight.')
-            : h('ul', { class: 'kres-list' }, showList.map((r) => h('li', { class: diet(r) ? 'diet' : null },
+            : h('ul', { class: 'kres-list' }, showList.map((r) => h('li', { class: [diet(r) ? 'diet' : '', r.seated ? 'seated' : ''].join(' ').trim() || null },
               h('span', { class: 'kres-t mono' }, r.t || '–'),
               h('span', { class: 'kres-p mono' }, r.p ? String(r.p) : ''),
-              h('span', { class: 'kres-nm' }, r.name || 'Guest', r.tb ? h('i', null, ' · T' + r.tb) : null, note(r) ? h('small', null, note(r)) : null)))),
+              h('span', { class: 'kres-nm' }, r.name || 'Guest', r.tb ? h('i', null, ' · T' + r.tb) : null, r.seated ? h('em', { class: 'kres-in' }, 'Настанени') : null, note(r) ? h('small', null, note(r)) : null)))),
       status ? h('p', { class: 'kres-fine' }, status) : null) : null;
-    const pax = ahead.reduce((a, r) => a + (+r.p || 0), 0);
+    const pax = coming.reduce((a, r) => a + (+r.p || 0), 0);
     const bubble = h('div', { class: 'kres-dock' },
       h('button', { type: 'button', class: 'kres-bub' + (open ? ' on' : ''), 'aria-expanded': open ? 'true' : 'false', 'aria-label': 'Reservations tonight', onclick: () => { open = !open; K.render(); } },
         K.icon('guests'), h('b', { class: 'mono' }, doc ? String(pax) : '–'), h('span', null, 'pax')),

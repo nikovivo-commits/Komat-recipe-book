@@ -164,9 +164,10 @@
         if (v.d !== date || v.s === 'cx') return;
         /* today's briefing is for who is still to come: a table the tool has as seated or finished, or as a
            no-show, is off it */
-        if (date === today && (v.sd || v.s === 'ns')) return;
+        /* the floor's briefing leaves out who is seated or finished (tonight() below); the kitchen's list keeps them, marked */
+        if (date === today && v.s === 'ns') return;
         const past = came(g, v.d < today ? v.d : today).sort((a, b) => b.d.localeCompare(a.d));
-        list.push({ gid: gid, rid: v.r, top: top.has(gid), mk: marksOf(g), name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
+        list.push({ seated: date === today && v.sd ? 1 : 0, gid: gid, rid: v.r, top: top.has(gid), mk: marksOf(g), name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
           n: past.length, last: past.length ? past[0].d : '', first: past.length ? past[past.length - 1].d : '', ns: (g.v || []).filter((x) => x.s === 'ns').length,
           fav: favOf(past),
           hist: past.filter((x) => x.nt || x.in || x.o).slice(0, 3).map((x) => ({ d: x.d, nt: [x.o, x.nt, x.in].filter(Boolean).join(' · ').slice(0, 200) })) });
@@ -331,7 +332,7 @@
   const tonight = () => { watch(); watchSync(); const doc = D.guestDay && D.guestDay.date === K.day(0) ? D.guestDay : null;
     if (!doc) return K.demo ? demoDay() : null;
     const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
-    return Object.assign({}, doc, { list: (doc.list || []).filter((r) => { const m = mins(r.t); return m == null || m > at - LATE; }) }); };
+    return Object.assign({}, doc, { list: (doc.list || []).filter((r) => { if (r.seated) return false; const m = mins(r.t); return m == null || m > at - LATE; }) }); };
   K.guestsTonight = tonight;
   const nice = (ds) => K.prettyDate(ds, { day: 'numeric', month: 'short', year: ds.slice(0, 4) === K.day(0).slice(0, 4) ? undefined : 'numeric' });
   const visitLine = (r) => (r.n ? 'Visit no. ' + (r.n + 1) + ' · last here ' + nice(r.last) : 'First visit');

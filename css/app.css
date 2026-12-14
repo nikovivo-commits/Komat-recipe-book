@@ -2584,6 +2584,8 @@ body.viewer .mrow, body.viewer .todo, body.viewer .jobs, body.viewer .mrow-wrap 
 .kres-p { opacity: .7; text-align: right; }
 .kres-nm { min-width: 0; overflow-wrap: anywhere; }
 .kres-nm i { font-style: normal; opacity: .6; }
+.kres-list li.seated .kres-t, .kres-list li.seated .kres-p, .kres-list li.seated .kres-nm i, .kres-list li.seated .kres-nm small { opacity: .5; }
+.kres-in { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-style: normal; font-size: .7rem; font-weight: 600; background: var(--ready-soft); color: var(--ready-ink); vertical-align: 1px; }
 .kres-nm small { display: block; opacity: .7; font-size: .78rem; }
 .kres-fine { margin: 0; opacity: .65; font-size: .78rem; }
 @media (prefers-reduced-motion: reduce) { .kres-bref.spin svg, .kres-ref.spin svg { animation: none; } }
