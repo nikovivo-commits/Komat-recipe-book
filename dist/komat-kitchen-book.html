@@ -7803,7 +7803,9 @@ window.KOMAT_PART_ART = [
     const now = new Date(), at = now.getHours() * 60 + now.getMinutes();
     const list = (doc ? doc.list || [] : []).slice().sort((a, b) => String(a.t || '99').localeCompare(String(b.t || '99')));
     /* seated (настанени in the reservation tool) stay on the list, marked; the bubble counts who is still to come */
-    const ahead = list.filter((r) => { if (r.seated) return true; const m = mins(r.t); return m == null || m > at - 120; });
+    /* a seated table leaves the list once its booked time is over (end_at in the reservation tool), or 3 hours after it came */
+    const gone = (r) => { const e = mins(r.e), s0 = mins(r.t); return e != null && e > (s0 || 0) ? at >= e : s0 != null && at >= s0 + 180; };
+    const ahead = list.filter((r) => { if (r.seated) return !gone(r); const m = mins(r.t); return m == null || m > at - 120; });
     const coming = ahead.filter((r) => !r.seated);
     const covers = list.reduce((a, r) => a + (+r.p || 0), 0);
     const diet = (r) => /allerg|алерг|celiac|целиак|глутен|gluten|vegan|веган|vegetar|вегетар|lactose|лактоз|pregnan|бремен|nut|ядк|ореh|fish|риба|shellfish|ракообр/i.test([r.nt, r.in, r.tg].join(' '));
