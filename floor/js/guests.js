@@ -114,7 +114,10 @@
       list.push({ rid: g(r, 'rid') || d + '.' + t + '.' + tb + '.' + hash(key).slice(0, 6), key: key, name: name, email: email, phone: phone.slice(0, 30), d: d, t: t, p: parseInt(g(r, 'party'), 10) || 0, tb: tb, a: g(r, 'area').slice(0, 30),
         /* the reservation tool says a table is seated with the time it sat down (seated_at), its status is only a number */
         e: timeOf(g(r, 'ends')), sc: /^\d{1,3}$/.test(g(r, 'status')) ? g(r, 'status') : '',
-        s: seatedAt(r) ? 'ok' : statusOf(g(r, 'status'), unknown), sd: seatedAt(r) || (g(r, 'status') && statusOf(g(r, 'status'), []) === 'ok') ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
+        /* the reservation tool's numbers: 10 new, 20 approved, 21 seated, 30s closed (31 cancelled by the guest and the
+           like): a closed one that never sat down was cancelled, one that sat down has left */
+        s: /^3\d$/.test(g(r, 'status')) && !seatedAt(r) ? 'cx' : seatedAt(r) ? 'ok' : /^[12]\d$/.test(g(r, 'status')) ? 'bk' : statusOf(g(r, 'status'), unknown),
+        lf: /^3\d$/.test(g(r, 'status')) && seatedAt(r) ? 1 : 0, sd: seatedAt(r) || (g(r, 'status') && statusOf(g(r, 'status'), []) === 'ok') ? 1 : 0, nt: short(g(r, 'note')), in: short(g(r, 'internal')), o: short(g(r, 'occasion')).slice(0, 60), tg: short(g(r, 'tags')).slice(0, 120) });
     });
     return { list: list, missing: [], unknown: unknown.slice(0, 8) };
   };
@@ -170,6 +173,7 @@
         /* the floor's briefing leaves out who is seated or finished (tonight() below); the kitchen's list keeps them, marked */
         if (date === today && v.s === 'ns') return;
         const past = came(g, v.d < today ? v.d : today).sort((a, b) => b.d.localeCompare(a.d));
+        if (date === today && v.lf) return; /* they have left */
         list.push({ seated: date === today && v.sd ? 1 : 0, e: v.e || '', sc: v.sc || '', gid: gid, rid: v.r, top: top.has(gid), mk: marksOf(g), name: g.n || '', t: v.t || '', p: v.p || 0, tb: v.tb || '', a: v.a || '', nt: v.nt || '', in: v.in || '', o: v.o || '', tg: g.tg || '',
           n: past.length, last: past.length ? past[0].d : '', first: past.length ? past[past.length - 1].d : '', ns: (g.v || []).filter((x) => x.s === 'ns').length,
           fav: favOf(past),
@@ -200,7 +204,7 @@
         (owner[r.rid] || []).forEach((old) => { if (old === gid) return; const op = packOf(old), og = pack[op][old]; if (!og) return;
           og.v = (og.v || []).filter((x) => x.r !== r.rid); dirty[op] = true; if (!og.v.length) delete pack[op][old]; });
         owner[r.rid] = [gid];
-        const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, sd: r.sd, e: r.e, sc: r.sc, nt: r.nt, in: r.in, o: r.o };
+        const v = { r: r.rid, d: r.d, t: r.t, p: r.p, tb: r.tb, a: r.a, s: r.s, sd: r.sd, e: r.e, sc: r.sc, lf: r.lf, nt: r.nt, in: r.in, o: r.o };
         Object.keys(v).forEach((k) => { if (v[k] === '' || v[k] === 0) delete v[k]; }); v.r = r.rid; v.d = r.d; v.s = r.s;
         const i = g.v.findIndex((x) => x.r === r.rid);
         if (i >= 0) g.v[i] = v; else g.v.push(v);
