@@ -129,7 +129,7 @@
     else w.append(weekView(src, at, stAt, mon, isNow, ti, me, wk, ufAt));
 
     if (doc && doc.note && !K.me.admin) w.append(h('div', { class: 'banner' }, h('b', null, 'Note: '), doc.note));
-    if (K.me.admin) w.append(h('div', { class: 'btns sv-acts' }, genLink()));
+    if (K.me.admin) w.append(h('div', { class: 'btns sv-acts' }, genLink(), K.APP ? null : h('a', { class: 'btn small', href: 'sandbox.html?w=' + wk }, K.icon('rota'), 'Sandbox')));
     if (K.me.admin && doc) {
       const people = doc.people || [];
       const note = h('textarea', { class: 'input', id: 'wknote', rows: '2', value: doc.note || '', placeholder: 'e.g. Stock count Monday 10:00', onchange: (e) => { const b = K.clone(doc); b.note = e.target.value; b.updated = Date.now(); K.saveWeek(wk, b); } });

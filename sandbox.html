@@ -135,6 +135,7 @@ input.cust { font: 600 .9rem var(--mono); padding: 7px 10px; border-radius: 8px;
   S.wk = ymd(monday(parse(S.wk)));
 
   const main = $('main');
+  { const m0 = parse(S.wk), e0 = add(m0, 6); $('wklab').textContent = m0.getDate() + '.' + (m0.getMonth() + 1) + ' – ' + e0.getDate() + '.' + (e0.getMonth() + 1) + '.' + e0.getFullYear(); }
   const say = (t) => { main.replaceChildren(el('div', { class: 'card msg' }, t)); };
   const toast = (t) => { const x = $('toast'); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { x.hidden = true; }, 2200); };
   if (!F || !cfg) { say('The kitchen database is not set up on this copy.'); return; }
@@ -145,7 +146,7 @@ input.cust { font: 600 .9rem var(--mono); padding: 7px 10px; border-radius: 8px;
   const boxRef = F.doc(db, 'settings/sandbox');
 
   F.onAuthStateChanged(auth, async (u) => {
-    if (!u) { say('Open the kitchen app in this browser and sign in as head chef first, then come back to this page.'); return; }
+    if (!u) { say('This browser is not signed in to the kitchen. Open the kitchen app, go to Brigade, and tap “Sandbox” at the bottom: it opens this page already signed in.'); return; }
     try {
       const m = await F.getDoc(F.doc(db, 'members/' + u.uid));
       if (!m.exists() || !FULL.includes(m.data().role)) { say('The sandbox is for the head chef and the sous chef.'); return; }
