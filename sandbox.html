@@ -202,6 +202,9 @@ input.cust { font: 600 .9rem var(--mono); padding: 7px 10px; border-radius: 8px;
       el('button', { class: 'tab add', onclick: () => newDraft(true) }, '+ Blank')));
     if (!S.cur) {
       out.push(el('div', { class: 'card msg' }, 'No drafts for this week yet. Start one from the real week (what the app shows now) or from a blank page.'));
+      const elsewhere = Object.keys(S.box.drafts).filter((k) => S.box.drafts[k].week !== S.wk).sort((a, b) => S.box.drafts[a].week < S.box.drafts[b].week ? -1 : 1);
+      if (elsewhere.length) out.push(el('div', { class: 'card' }, el('div', { class: 'stamp', style: 'margin-bottom:8px' }, 'Drafts in other weeks'),
+        el('div', { class: 'tabs' }, elsewhere.map((k) => { const x = S.box.drafts[k], m = parse(x.week), e = add(m, 6); return el('button', { class: 'tab', onclick: () => { S.wk = x.week; S.cur = k; try { localStorage.setItem('sbWeek', S.wk); } catch (er) {} draw(); } }, (x.name || 'Draft') + ' · ' + m.getDate() + '.' + (m.getMonth() + 1) + '–' + e.getDate() + '.' + (e.getMonth() + 1)); }))));
       main.replaceChildren(...out); drawPick(); return;
     }
     const d = S.box.drafts[S.cur], real = S.sched[S.wk];
