@@ -160,6 +160,8 @@
     if (markReady(st, it)) return;
     K.toast('Ready: ' + K.trName(it.name, it.en), { tone: 'good', undo: () => K.setMark(st, it, { d: prev.d || 'do', u: !!prev.u }) });
   }
+  K.tDoneMark = (st, it) => doneMark(st, it);
+  K.tDoneTask = (st, it, id) => doneTask(st, it, id);
   function doneTask(st, it, id) {
     const before = id && D.prep[id] ? K.clone(D.prep[id]) : null;
     K.setPrep(st, it, 'done');

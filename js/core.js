@@ -139,6 +139,7 @@
     down: '<path d="M6 9l6 6 6-6"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M9 9h6v4H9zM10 17h.01M14 17h.01"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
     guests: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
