@@ -2648,6 +2648,16 @@ body.viewer .mrow, body.viewer .todo, body.viewer .jobs, body.viewer .mrow-wrap 
 .nk-exit { border: 1px solid #ffffff40; background: #00000055; color: #fff; border-radius: 999px; padding: 10px 18px; font: 600 15px var(--sans); cursor: pointer; }
 .nokia.torch .nk-exit { color: #222; background: #ffffffaa; border-color: #0002; }
 @media (max-height: 760px) { .nk-digits { display: none; } }
+.nk-bubble { position: fixed; z-index: 850; top: calc(env(safe-area-inset-top, 0px) + 84px); right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; gap: 12px; padding: 16px 26px 16px 20px; border: 3px solid #1d2b12; border-radius: 999px;
+  background: #b4c79a; color: #1d2b12; font: 400 17px/1 'Press Start 2P', monospace; cursor: pointer;
+  box-shadow: 0 10px 28px #0007, inset 0 -4px 0 #0002; animation: nk-bob 2.4s ease-in-out infinite; }
+.nk-bubble .ico svg { width: 30px; height: 30px; stroke-width: 2.2; }
+.nk-bubble:hover { background: #c6d8ac; } .nk-bubble:active { transform: translateY(2px); }
+.nk-bubble:focus-visible { outline: 3px solid #9cf; outline-offset: 3px; }
+@keyframes nk-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@media (prefers-reduced-motion: reduce) { .nk-bubble { animation: none; } }
+@media (max-width: 520px) { .nk-bubble { font-size: 12px; padding: 12px 18px 12px 14px; top: calc(env(safe-area-inset-top, 0px) + 72px); } }
 
 </style>
 <div id="app"></div>
@@ -5983,7 +5993,6 @@ window.KOMAT_PART_ART = [
       h('nav', { class: 'tabs-desk', 'aria-label': 'Sections' }, tabButtons('dtab')),
       h('span', { class: 'grow' }),
       K.langSwitch(),
-      K.nokiaAllowed && K.nokiaAllowed() ? h('button', { type: 'button', class: 'icon-btn on-dark nk-open', 'aria-label': 'Kolio mode', title: 'Kolio mode (8–11)', onclick: () => K.openNokia() }, K.icon('phone')) : null,
       K.wbQuick && K.mode !== 'pending' && K.mode !== 'none' ? h('button', { type: 'button', class: 'icon-btn on-dark wb-marker', 'aria-label': 'Add to the order list', title: 'Add to the order list', onclick: K.wbQuick }, K.icon('board')) : null,
       h('button', { type: 'button', class: 'icon-btn on-dark', 'aria-label': 'Settings', onclick: () => { ui.sheet = { type: 'settings' }; render(); } }, K.icon('gear'))));
   }
@@ -11198,8 +11207,8 @@ window.KOMAT_PART_ART = [
 </script>
 <script>
 /* js/nokia.js */
-/* Kolio mode: the morning shift on an old Nokia. From 8:00 to 11:00 a phone button sits in the top bar on the
-   hot section computer (Kolio's account) and for the chefs. It opens a Nokia drawn over the app: a green
+/* Kolio mode: the morning shift on an old Nokia. From 8:00 to 11:00 a big "Nokia mode" bubble floats in the
+   top right corner, on Kolio's own profile only (the hot section computer). It opens a Nokia drawn over the app: a green
    backlit screen in big pixel letters with the to-do list, who is on, tonight's guests, a torch and Snake.
    Keys: the arrows or 2/8 move, OK or Enter picks, C or Escape goes back. At 11:00 the battery runs out. */
 (function () {
@@ -11389,6 +11398,7 @@ window.KOMAT_PART_ART = [
     const out = el('button', 'nk-exit', '× Back to the app'); out.type = 'button'; out.onclick = close;
     root.append(phone, out);
     document.body.append(root);
+    bubble();
     document.addEventListener('keydown', onKey, true);
     draw();
     clock = setInterval(() => {
@@ -11402,8 +11412,26 @@ window.KOMAT_PART_ART = [
     document.removeEventListener('keydown', onKey, true);
     root.remove(); root = null; scr = null; snake = null;
     K.render();
+    bubble();
   }
   K.closeNokia = close;
+
+  /* the big "Nokia mode" bubble in the top right corner, only on Kolio's profile from 8:00 to 11:00 */
+  let bub = null;
+  function bubble() {
+    const want = K.nokiaAllowed() && !root;
+    if (want && !bub) {
+      bub = el('button', 'nk-bubble');
+      bub.type = 'button';
+      bub.setAttribute('aria-label', 'Nokia mode');
+      bub.append(K.icon('phone'), el('span', null, 'Nokia mode'));
+      bub.onclick = () => K.openNokia();
+      document.body.append(bub);
+    } else if (!want && bub) { bub.remove(); bub = null; }
+  }
+  K.nokiaBubble = bubble;
+  setInterval(bubble, 10000);
+  setTimeout(bubble, 1500);
 })();
 
 </script>

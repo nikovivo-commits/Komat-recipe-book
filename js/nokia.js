@@ -1,5 +1,5 @@
-/* Kolio mode: the morning shift on an old Nokia. From 8:00 to 11:00 a phone button sits in the top bar on the
-   hot section computer (Kolio's account) and for the chefs. It opens a Nokia drawn over the app: a green
+/* Kolio mode: the morning shift on an old Nokia. From 8:00 to 11:00 a big "Nokia mode" bubble floats in the
+   top right corner, on Kolio's own profile only (the hot section computer). It opens a Nokia drawn over the app: a green
    backlit screen in big pixel letters with the to-do list, who is on, tonight's guests, a torch and Snake.
    Keys: the arrows or 2/8 move, OK or Enter picks, C or Escape goes back. At 11:00 the battery runs out. */
 (function () {
@@ -189,6 +189,7 @@
     const out = el('button', 'nk-exit', '× Back to the app'); out.type = 'button'; out.onclick = close;
     root.append(phone, out);
     document.body.append(root);
+    bubble();
     document.addEventListener('keydown', onKey, true);
     draw();
     clock = setInterval(() => {
@@ -202,6 +203,24 @@
     document.removeEventListener('keydown', onKey, true);
     root.remove(); root = null; scr = null; snake = null;
     K.render();
+    bubble();
   }
   K.closeNokia = close;
+
+  /* the big "Nokia mode" bubble in the top right corner, only on Kolio's profile from 8:00 to 11:00 */
+  let bub = null;
+  function bubble() {
+    const want = K.nokiaAllowed() && !root;
+    if (want && !bub) {
+      bub = el('button', 'nk-bubble');
+      bub.type = 'button';
+      bub.setAttribute('aria-label', 'Nokia mode');
+      bub.append(K.icon('phone'), el('span', null, 'Nokia mode'));
+      bub.onclick = () => K.openNokia();
+      document.body.append(bub);
+    } else if (!want && bub) { bub.remove(); bub = null; }
+  }
+  K.nokiaBubble = bubble;
+  setInterval(bubble, 10000);
+  setTimeout(bubble, 1500);
 })();

@@ -180,7 +180,6 @@
       h('nav', { class: 'tabs-desk', 'aria-label': 'Sections' }, tabButtons('dtab')),
       h('span', { class: 'grow' }),
       K.langSwitch(),
-      K.nokiaAllowed && K.nokiaAllowed() ? h('button', { type: 'button', class: 'icon-btn on-dark nk-open', 'aria-label': 'Kolio mode', title: 'Kolio mode (8–11)', onclick: () => K.openNokia() }, K.icon('phone')) : null,
       K.wbQuick && K.mode !== 'pending' && K.mode !== 'none' ? h('button', { type: 'button', class: 'icon-btn on-dark wb-marker', 'aria-label': 'Add to the order list', title: 'Add to the order list', onclick: K.wbQuick }, K.icon('board')) : null,
       h('button', { type: 'button', class: 'icon-btn on-dark', 'aria-label': 'Settings', onclick: () => { ui.sheet = { type: 'settings' }; render(); } }, K.icon('gear'))));
   }
