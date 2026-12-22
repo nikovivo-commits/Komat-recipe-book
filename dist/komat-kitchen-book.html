@@ -11218,7 +11218,11 @@ window.KOMAT_PART_ART = [
   const FROM = 8, TO = 11;
   const pad = (n) => String(n).padStart(2, '0');
   const now = () => new Date();
-  K.nokiaHours = () => { const h = now().getHours(); return h >= FROM && h < TO; };
+  const ALL_DAY = ['2026-12-22']; /* days it stays on all day (Ivo's ask: the first day) */
+  K.nokiaHours = () => {
+    const n = now(), d = n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()), h = n.getHours();
+    return ALL_DAY.includes(d) || (h >= FROM && h < TO);
+  };
   K.nokiaAllowed = () => !!(K.me && KOLIO.includes(K.me.id)) && K.nokiaHours();
 
   /* ---------- what the phone shows, read from the app ---------- */
